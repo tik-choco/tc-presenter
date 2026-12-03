@@ -254,6 +254,7 @@ const ja = {
   'present.currentPreview': '現在のスライド',
   'present.nextPreview': '次のスライド',
   'present.nextPreviewEnd': '最後のスライドです',
+  'present.gridTitle': 'スライド一覧',
   'present.gridToggle': 'スライド一覧を切り替え (G)',
   'present.gridJump': 'スライド {n} へ移動',
 

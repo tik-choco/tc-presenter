@@ -256,6 +256,7 @@ const en = {
   'present.currentPreview': 'Current slide',
   'present.nextPreview': 'Next slide',
   'present.nextPreviewEnd': 'End of deck',
+  'present.gridTitle': 'Slide overview',
   'present.gridToggle': 'Toggle slide overview (G)',
   'present.gridJump': 'Go to slide {n}',
 

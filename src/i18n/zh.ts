@@ -244,6 +244,7 @@ const zh = {
   'present.currentPreview': '当前幻灯片',
   'present.nextPreview': '下一张幻灯片',
   'present.nextPreviewEnd': '已到文稿末尾',
+  'present.gridTitle': '幻灯片总览',
   'present.gridToggle': '显示或隐藏幻灯片总览（G）',
   'present.gridJump': '跳转到第 {n} 张幻灯片',
   'present.character.title': '演示角色',

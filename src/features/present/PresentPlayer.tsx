@@ -765,6 +765,10 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
     function onKeyDown(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (gridVisibleRef.current) {
+        if (e.key === 'g' || e.key === 'G') toggleGrid()
+        return
+      }
       if (e.key === ' ') {
         e.preventDefault()
         setIsPlaying((p) => !p)
@@ -777,8 +781,7 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
       } else if (e.key === 'g' || e.key === 'G') {
         toggleGrid()
       } else if (e.key === 'Escape') {
-        if (gridVisibleRef.current) setGridVisible(false)
-        else onExit()
+        onExit()
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -961,6 +964,7 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
         <SlideGridOverlay
           deck={deck}
           currentIndex={currentIndex}
+          onClose={() => setGridVisible(false)}
           onSelect={(i) => {
             setCurrentIndex(i)
             setGridVisible(false)
@@ -1071,7 +1075,11 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
         <button
           type="button"
           class={`present-controls__btn${gridVisible ? ' present-controls__btn--active' : ''}`}
-          onClick={toggleGrid}
+          onClick={(event) => {
+            event.currentTarget.focus()
+            toggleGrid()
+          }}
+          aria-haspopup="dialog"
           aria-pressed={gridVisible}
           aria-label={t('present.gridToggle')}
           title={t('present.gridToggle')}

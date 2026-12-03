@@ -244,6 +244,7 @@ const zhTW = {
   'present.currentPreview': '目前投影片',
   'present.nextPreview': '下一張投影片',
   'present.nextPreviewEnd': '已到簡報結尾',
+  'present.gridTitle': '投影片總覽',
   'present.gridToggle': '顯示或隱藏投影片總覽（G）',
   'present.gridJump': '跳到第 {n} 張投影片',
   'present.character.title': '簡報角色',

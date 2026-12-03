@@ -103,3 +103,26 @@ button.slide-grid__item--current:hover {
     transform: translateY(0);
   }
 }
+
+dialog.slide-grid-overlay {
+  position: fixed;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: inherit;
+}
+
+dialog.slide-grid-overlay:not([open]) {
+  display: none;
+}
+
+dialog.slide-grid-overlay::backdrop {
+  background: transparent;
+}
+
+button.slide-grid__item:focus-visible {
+  outline: 3px solid #fff;
+}

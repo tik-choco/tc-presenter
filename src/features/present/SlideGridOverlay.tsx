@@ -20,7 +20,7 @@
 // legibility beats density during Q&A). Only when even that would drop below
 // MIN_CELL_WIDTH (tiny window / huge deck) does it clamp to the minimum and
 // fall back to scrolling.
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { SlideView } from '../../components/slides/SlideView'
 import { t } from '../../i18n'
 import type { Deck } from '../../types'
@@ -42,12 +42,27 @@ export interface SlideGridOverlayProps {
   currentIndex: number
   /** Presenter side: jump to a slide. Omitted on the stage window (read-only mirror). */
   onSelect?: (index: number) => void
+  onClose?: () => void
 }
 
-export function SlideGridOverlay({ deck, currentIndex, onSelect }: SlideGridOverlayProps) {
+export function SlideGridOverlay({ deck, currentIndex, onSelect, onClose }: SlideGridOverlayProps) {
   const [layout, setLayout] = useState<GridLayout | null>(null)
-  const overlayRef = useRef<HTMLDivElement>(null)
+  const overlayRef = useRef<HTMLDivElement | HTMLDialogElement>(null)
+  const setOverlayRef = (element: HTMLDivElement | HTMLDialogElement | null) => {
+    overlayRef.current = element
+  }
   const currentItemRef = useRef<HTMLElement>(null)
+
+  useLayoutEffect(() => {
+    const dialog = overlayRef.current
+    if (!(dialog instanceof HTMLDialogElement)) return
+    const opener = document.activeElement
+    dialog.showModal()
+    return () => {
+      dialog.close()
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true })
+    }
+  }, [])
 
   const baseHeight = deck.theme.aspectRatio === '4:3' ? Math.round((BASE_WIDTH * 3) / 4) : Math.round((BASE_WIDTH * 9) / 16)
   const slideCount = deck.slides.length
@@ -89,58 +104,90 @@ export function SlideGridOverlay({ deck, currentIndex, onSelect }: SlideGridOver
   // Keep the current slide's thumbnail in view (only matters in the clamped
   // scrolling fallback — the fit-to-screen case shows everything anyway).
   // Items don't exist until a layout has been computed, hence the extra dep.
+  const interactive = Boolean(onSelect)
   const hasLayout = layout !== null
   useEffect(() => {
+    if (interactive && document.activeElement === overlayRef.current) {
+      currentItemRef.current?.focus({ preventScroll: true })
+    }
     currentItemRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [currentIndex, hasLayout])
+  }, [currentIndex, hasLayout, interactive])
 
   const scale = layout ? layout.cellWidth / BASE_WIDTH : 1
 
-  return (
-    <div class="slide-grid-overlay" ref={overlayRef}>
-      <div class="slide-grid" style={layout ? { gridTemplateColumns: `repeat(${layout.cols}, ${layout.cellWidth}px)` } : undefined}>
-        {layout && deck.slides.map((slide, index) => {
-          const isCurrent = index === currentIndex
-          const label = t('present.gridJump', { n: index + 1 })
-          const thumbStyle = { aspectRatio: `1280 / ${baseHeight}` }
+  const grid = (
+    <div class="slide-grid" style={layout ? { gridTemplateColumns: `repeat(${layout.cols}, ${layout.cellWidth}px)` } : undefined}>
+      {layout && deck.slides.map((slide, index) => {
+        const isCurrent = index === currentIndex
+        const label = t('present.gridJump', { n: index + 1 })
+        const thumbStyle = { aspectRatio: `1280 / ${baseHeight}` }
 
-          const content = (
-            <>
-              <div class="slide-grid__thumb" style={thumbStyle}>
-                <SlideView slide={slide} theme={deck.theme} scale={scale} pageTotal={deck.slides.length} />
-              </div>
-              <span class="slide-grid__num">{index + 1}</span>
-            </>
-          )
-
-          const itemClass = `slide-grid__item${isCurrent ? ' slide-grid__item--current' : ''}`
-
-          return onSelect ? (
-            <button
-              key={slide.id}
-              type="button"
-              class={itemClass}
-              aria-label={label}
-              title={label}
-              ref={isCurrent ? (currentItemRef as unknown as (el: HTMLButtonElement | null) => void) : undefined}
-              onClick={() => onSelect(index)}
-            >
-              {content}
-            </button>
-          ) : (
-            <div
-              key={slide.id}
-              class={itemClass}
-              aria-label={label}
-              title={label}
-              ref={isCurrent ? (currentItemRef as unknown as (el: HTMLDivElement | null) => void) : undefined}
-            >
-              {content}
+        const content = (
+          <>
+            <div class="slide-grid__thumb" style={thumbStyle} inert={interactive}>
+              <SlideView slide={slide} theme={deck.theme} scale={scale} pageTotal={deck.slides.length} />
             </div>
-          )
-        })}
-      </div>
+            <span class="slide-grid__num">{index + 1}</span>
+          </>
+        )
+
+        const itemClass = `slide-grid__item${isCurrent ? ' slide-grid__item--current' : ''}`
+
+        return onSelect ? (
+          <button
+            key={slide.id}
+            type="button"
+            class={itemClass}
+            aria-label={label}
+            title={label}
+            ref={isCurrent ? (currentItemRef as unknown as (el: HTMLButtonElement | null) => void) : undefined}
+            onClick={() => onSelect(index)}
+          >
+            {content}
+          </button>
+        ) : (
+          <div
+            key={slide.id}
+            class={itemClass}
+            aria-label={label}
+            title={label}
+            ref={isCurrent ? (currentItemRef as unknown as (el: HTMLDivElement | null) => void) : undefined}
+          >
+            {content}
+          </div>
+        )
+      })}
     </div>
+  )
+
+  if (!onSelect) return <div class="slide-grid-overlay" ref={setOverlayRef}>{grid}</div>
+
+  return (
+    <dialog
+      class="slide-grid-overlay"
+      ref={setOverlayRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('present.gridTitle')}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose?.()
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Tab') return
+        const items = event.currentTarget.querySelectorAll<HTMLButtonElement>('button.slide-grid__item')
+        const first = items[0]
+        const last = items[items.length - 1]
+        const active = document.activeElement
+        if (!first || active === event.currentTarget || active === (event.shiftKey ? first : last)) {
+          event.preventDefault()
+          const next = event.shiftKey ? last : first
+          next?.focus()
+        }
+      }}
+    >
+      {grid}
+    </dialog>
   )
 }
 
