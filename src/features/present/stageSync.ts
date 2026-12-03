@@ -21,7 +21,7 @@
 //   character settings are NOT part of the state — the stage window shares
 //   the origin's localStorage and loads them itself (vrm/characterSettings);
 //   only the live `speaking` lip-sync signal must be synced.
-// - This channel is intentionally separate from lib/sharedBus.ts: that bus
+// - This channel is intentionally separate from the shared bus: that bus
 //   is the versioned cross-app family contract, while this is a private,
 //   same-app, same-tab-family wire that can evolve freely with this feature.
 import type { Deck } from '../../types'

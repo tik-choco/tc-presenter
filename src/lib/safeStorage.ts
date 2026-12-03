@@ -5,13 +5,6 @@
 // All tc-presenter setItem calls should go through safeSetItem so a full
 // quota degrades to evicting our own re-derivable/least-important caches
 // instead of crashing the caller. Modeled on tc-news's src/lib/safeStorage.ts.
-//
-// Vendored shared-contract modules (sharedBus/appManifest/llmConfig) are
-// deliberately NOT migrated to reference this file directly for their own
-// internal writes beyond what the canonical copy already does — llmConfig.ts
-// imports safeSetItem from here (see its header comment), matching every
-// other family app's vendored copy.
-
 /** tc-presenter keys that are pure re-derivable caches, cheapest-to-lose
  * first. Evicted one at a time (with a retry between each) when a write hits
  * the quota. Only tc-presenter's own keys — other apps' data on the shared

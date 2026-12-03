@@ -1,5 +1,5 @@
 // Wave2 C owns this feature: sources ingestion (manual entry, subscribing to
-// the sharedBus `note-article` topic — see lib/sharedBus.ts and
+// the shared bus `note-article` topic — see
 // notes-tc-news.md §3(b) — and subscribing to tc-note's `note-doc-index`
 // topic — see lib/noteDocIndex.ts and notes-tc-note.md) into
 // `SourceMaterial[]`.
@@ -17,7 +17,7 @@ import { Switch } from '@tik-choco/mistai/preact'
 import '@tik-choco/mistai/ui.css'
 import './sources.css'
 import { t } from '../../i18n'
-import { readShared, subscribeShared, type SharedRecord } from '../../lib/sharedBus'
+import { createSharedBus, type SharedRecord } from '@tik-choco/mistseed/bus'
 import { NOTE_DOC_INDEX_TOPIC, parseNoteDocEntries, resolveNoteDocBody, type NoteDocIndexEntry } from '../../lib/noteDocIndex'
 import type { SourceMaterial, SourceMaterialOrigin, SourcesTabProps } from '../../types'
 import { loadSources, saveSources } from './sourceStore'
@@ -31,6 +31,8 @@ import {
 } from './globalArticlesOptIn'
 
 const NOTE_ARTICLE_TOPIC = 'note-article'
+
+const { read: readShared, subscribe: subscribeShared } = createSharedBus('tc-presenter')
 
 // Feeds (tc-news sharedBus, tc-note doc index, tc-global-articles P2P) can
 // auto-ingest sources with no user action, up to sourceStore.ts's MAX_SOURCES

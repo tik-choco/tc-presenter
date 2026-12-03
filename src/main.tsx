@@ -4,8 +4,8 @@ import './styles/tokens.css'
 import './styles/global.css'
 import { App } from './app.tsx'
 import { isStageWindow } from './features/present/stageSync'
-import { writeAppManifest } from './lib/appManifest'
-import { BUS_VERSION } from './lib/sharedBus'
+import { writeAppManifest } from '@tik-choco/mistseed/manifest'
+import { BUS_VERSION } from '@tik-choco/mistseed/bus'
 
 // The stage window (`?window=stage`) is a separate, unrelated-family popup
 // (see features/present/stageSync.ts) — lazy so its chunk (and SlideView/
@@ -24,7 +24,7 @@ if (isStageWindow()) {
 
   // The stage window doesn't advertise itself to the app family — it's a
   // private renderer for one presenter window, not a participant in
-  // lib/sharedBus.ts's cross-app contract.
+  // the shared bus.
   writeAppManifest({
     app: 'tc-presenter',
     busVersion: BUS_VERSION,
@@ -32,7 +32,7 @@ if (isStageWindow()) {
     // Subscribes to tc-news's/tc-note's `note-article` topic (see
     // features/sources/newsArticleAdapter.ts) and tc-note's `note-doc-index`
     // topic (see lib/noteDocIndex.ts) to ingest articles/notes as
-    // SourceMaterial (see PLAN.md's "news連携" and lib/sharedBus.ts).
+    // SourceMaterial.
     consumes: ['note-article', 'note-doc-index'],
     reads: [],
   })

@@ -409,7 +409,7 @@ export interface DeckSummary {
 // Source material (features/sources, sharedBus `note-article` ingestion)
 
 /** Where a SourceMaterial came from — 'tc-news' is populated by subscribing
- * to the sharedBus `note-article` topic (see lib/sharedBus.ts and
+ * to the sharedBus `note-article` topic (see
  * notes-tc-news.md §3(b)); 'tc-note' is populated by subscribing to the
  * sharedBus `note-doc-index` topic (see lib/noteDocIndex.ts and
  * notes-tc-note.md); other origins are added locally by the user. */

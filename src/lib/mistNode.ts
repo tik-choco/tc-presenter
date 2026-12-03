@@ -2,7 +2,7 @@
 // fans out the wrapper's single event handler; mistai owns AI room handles.
 import { MistNode, EVENT_RAW, storage_get, DELIVERY_RELIABLE, type DeliveryMethod } from '@tik-choco/mistlib-web'
 import { safeSetItem } from './safeStorage'
-import { mistSignalingConfig } from './mistSignaling'
+import { mistSignalingConfig } from '@tik-choco/mistseed/signaling'
 
 export { DELIVERY_RELIABLE, storage_get }
 
@@ -42,7 +42,8 @@ export async function getNode(): Promise<InstanceType<typeof MistNode>> {
     initPromise = (async () => {
       // inviteSalt/inviteCode scope peer discovery to the tik-choco family
       // namespace — without them this node can't find any other app's peers.
-      const n = new MistNode(localNodeId(), mistSignalingConfig())
+      const { signaling } = mistSignalingConfig()
+      const n = new MistNode(localNodeId(), { signaling: { ...signaling, mode: 'nostr' } })
       await n.init()
       n.onEvent((eventType, fromId, payload, roomId) => {
         eventListeners.forEach((l) => l(eventType, fromId, payload, roomId ?? ''))
