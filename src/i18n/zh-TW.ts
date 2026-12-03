@@ -25,6 +25,15 @@ const zhTW = {
   'onboarding.nav.back': '返回',
   'onboarding.nav.next': '儲存並繼續',
   'onboarding.nav.done': '完成',
+  'sources.addManual.error.missingTitle': '標題為空。請輸入資料的標題。',
+  'sources.addManual.error.missingBody': '正文為空。請貼上或輸入資料正文。',
+  'sources.addManual.error.missingUrl': '網址為空。請貼上資料連結。',
+  'sources.addManual.error.invalidUrl': '網址格式無效。請貼上完整連結，例如 https://example.com/article。',
+  'sources.tcNews.error.incomplete': '分享的文章缺少標題或正文。請重新分享文章，或在此處貼上正文。',
+  'sources.tcNews.error.loadFailed': '無法載入分享的文章。請重新分享文章，或在此處貼上正文。',
+  'sources.globalFeed.status.error': '無法連線至文章訂閱來源。請關閉後重新開啟訂閱。',
+  'sources.tcNote.error': '無法載入此筆記。請再次按下加入筆記的按鈕。',
 } satisfies Record<Extract<TranslationKey, `onboarding.${string}` | 'common.close'>, string>
+  & Partial<Record<Extract<TranslationKey, `sources.${string}`>, string>>
 
 export default zhTW

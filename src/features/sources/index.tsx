@@ -16,7 +16,7 @@ import type { JSX } from 'preact'
 import { Switch } from '@tik-choco/mistai/preact'
 import '@tik-choco/mistai/ui.css'
 import './sources.css'
-import { t } from '../../i18n'
+import { t, type TranslationKey } from '../../i18n'
 import { createSharedBus, type SharedRecord } from '@tik-choco/mistseed/bus'
 import { NOTE_DOC_INDEX_TOPIC, parseNoteDocEntries, resolveNoteDocBody, type NoteDocIndexEntry } from '../../lib/noteDocIndex'
 import type { SourceMaterial, SourceMaterialOrigin, SourcesTabProps } from '../../types'
@@ -111,7 +111,7 @@ function ManualAddForm({ onAdd }: ManualAddFormProps) {
   const [title, setTitle] = useState('')
   const [url, setUrl] = useState('')
   const [body, setBody] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<TranslationKey | null>(null)
 
   const bodyPlaceholder =
     mode === 'url'
@@ -123,15 +123,20 @@ function ManualAddForm({ onAdd }: ManualAddFormProps) {
   function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!title.trim()) {
-      setError(t('sources.addManual.error.missingTitle'))
+      setError('sources.addManual.error.missingTitle')
       return
     }
     if (!body.trim()) {
-      setError(t('sources.addManual.error.missingBody'))
+      setError('sources.addManual.error.missingBody')
       return
     }
     if (mode === 'url' && !url.trim()) {
-      setError(t('sources.addManual.error.missingUrl'))
+      setError('sources.addManual.error.missingUrl')
+      return
+    }
+
+    if (mode === 'url' && !URL.canParse(url.trim())) {
+      setError('sources.addManual.error.invalidUrl')
       return
     }
 
@@ -153,7 +158,7 @@ function ManualAddForm({ onAdd }: ManualAddFormProps) {
   }
 
   return (
-    <form class="src-panel" onSubmit={handleSubmit}>
+    <form class="src-panel" noValidate onSubmit={handleSubmit}>
       <div class="src-panel__header">
         <span class="src-panel__title">{t('sources.addManual.title')}</span>
       </div>
@@ -208,7 +213,7 @@ function ManualAddForm({ onAdd }: ManualAddFormProps) {
         />
       </div>
 
-      {error && <div class="src-field-error">{error}</div>}
+      {error && <div class="src-field-error" role="alert">{t(error)}</div>}
 
       <button type="submit" class="src-btn src-btn--primary">
         {t('sources.addManual.submit')}
@@ -276,7 +281,7 @@ function GlobalArticlesOptIn({ onIngest }: GlobalArticlesOptInProps) {
             <p class="src-note src-note--connected">{t('sources.globalFeed.status.connected', { count: receivedCount })}</p>
           )}
           {connection?.phase === 'error' && (
-            <p class="src-note src-note--error">{t('sources.globalFeed.status.error', { message: connection.message ?? '' })}</p>
+            <p class="src-note src-note--error">{t('sources.globalFeed.status.error')}</p>
           )}
         </>
       )}
@@ -300,7 +305,6 @@ interface NoteDocPickerProps {
 function NoteDocPicker({ entries, sources, onIngest }: NoteDocPickerProps) {
   const [filter, setFilter] = useState('')
   const [status, setStatus] = useState<Record<string, NoteDocStatus>>({})
-  const [errors, setErrors] = useState<Record<string, string>>({})
 
   // Notes already pulled in, keyed by content CID (see noteDocAdapter.ts's
   // `tc-note-cid-${cid}` id scheme) so a re-edited note (new cid) still
@@ -316,21 +320,13 @@ function NoteDocPicker({ entries, sources, onIngest }: NoteDocPickerProps) {
 
   async function handleSelect(entry: NoteDocIndexEntry) {
     setStatus((s) => ({ ...s, [entry.id]: 'loading' }))
-    setErrors((prev) => {
-      if (!(entry.id in prev)) return prev
-      const next = { ...prev }
-      delete next[entry.id]
-      return next
-    })
     try {
       const body = await resolveNoteDocBody(entry.cid)
       const material = sourceMaterialFromNoteDocEntry(entry, body, t('sources.tcNote.untitled'))
       onIngest(material)
       setStatus((s) => ({ ...s, [entry.id]: 'idle' }))
-    } catch (error) {
+    } catch {
       setStatus((s) => ({ ...s, [entry.id]: 'error' }))
-      const message = error instanceof Error ? error.message : String(error)
-      setErrors((prev) => ({ ...prev, [entry.id]: message }))
     }
   }
 
@@ -378,7 +374,7 @@ function NoteDocPicker({ entries, sources, onIngest }: NoteDocPickerProps) {
                         : t('sources.tcNote.add')}
                   </button>
                   {entryStatus === 'error' && (
-                    <div class="src-field-error">{t('sources.tcNote.error', { message: errors[entry.id] ?? '' })}</div>
+                    <div class="src-field-error">{t('sources.tcNote.error')}</div>
                   )}
                 </div>
               )
@@ -431,21 +427,21 @@ export default function SourcesTab({ sources, onSourcesChange }: SourcesTabProps
   // newsArticleAdapter.ts's header comment). Registered once (refs avoid
   // needing to resubscribe on every `sources` change); an initial
   // readShared() call also covers the case where a publisher fired before
-  // this tab ever mounted. Body resolution can involve an async CID fetch
-  // (tc-note's path), so failures are caught and warned rather than left as
-  // an uncaught rejection — this is a passive background subscription, not
-  // a user-triggered action, so there's no per-item UI to surface it in;
-  // the next bus event (or note-doc-index picker below) gives the user
-  // another chance.
+  // this tab ever mounted. Body resolution can involve an async CID fetch.
+  const [articleError, setArticleError] = useState<TranslationKey | null>(null)
   useEffect(() => {
-    function ingest(record: SharedRecord) {
-      sourceMaterialFromNoteArticle(record)
-        .then((material) => {
-          if (material) ingestMaterial(material)
-        })
-        .catch((error) => {
-          console.warn('tc-presenter: failed to resolve note-article body', error)
-        })
+    async function ingest(record: SharedRecord) {
+      try {
+        const material = await sourceMaterialFromNoteArticle(record)
+        if (!material) {
+          setArticleError('sources.tcNews.error.incomplete')
+          return
+        }
+        ingestMaterial(material)
+        setArticleError(null)
+      } catch {
+        setArticleError('sources.tcNews.error.loadFailed')
+      }
     }
 
     const initial = readShared(NOTE_ARTICLE_TOPIC)
@@ -525,6 +521,7 @@ export default function SourcesTab({ sources, onSourcesChange }: SourcesTabProps
           </span>
         </div>
         <p class="src-panel__hint">{t('sources.tcNews.hint')}</p>
+        {articleError && <div class="src-field-error" role="alert">{t(articleError)}</div>}
         {sources.length > 0 && (
           <div class="src-toolbar">
             <input
