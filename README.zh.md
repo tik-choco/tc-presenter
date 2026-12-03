@@ -1,6 +1,6 @@
 # TC Presenter
 
-[English](README.md) · [日本語](README.ja.md) · **简体中文**
+[English](README.md) · [日本語](README.ja.md) · **简体中文** · [繁體中文](README.zh-TW.md)
 
 TC Presenter 根据你提供的素材，使用本地或远程大语言模型（LLM）生成幻灯片，并通过语音合成自动讲解。它属于 tik-choco 应用系列，可与运行在同一来源下的 `tc-news` 等应用共享配置和交换数据。
 

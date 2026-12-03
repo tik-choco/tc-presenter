@@ -1,6 +1,6 @@
 # TC Presenter
 
-[English](README.md) · **日本語** · [简体中文](README.zh.md)
+[English](README.md) · **日本語** · [简体中文](README.zh.md) · [繁體中文](README.zh-TW.md)
 
 TC Presenter は、手元の資料をもとに、ローカルまたはリモートの LLM でスライドを生成し、音声合成で自動ナレーションを行うアプリです。同じオリジンで動作する `tc-news` などの tik-choco アプリと設定を共有し、アプリ間でデータをやり取りできます。
 

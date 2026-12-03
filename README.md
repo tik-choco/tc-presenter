@@ -1,6 +1,6 @@
 # TC Presenter
 
-**English** · [日本語](README.ja.md) · [简体中文](README.zh.md)
+**English** · [日本語](README.ja.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-TW.md)
 
 TC Presenter generates and auto-narrates slide decks from your own source material, using a local or remote LLM plus text-to-speech. It's part of the `tik-choco` family of apps (`tc-news`, `tc-chat`, `tc-storage`, ...) and shares configuration and cross-app messaging with them over the same browser origin.
 
