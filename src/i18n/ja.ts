@@ -1,10 +1,6 @@
-// Japanese overrides. Only keys that differ from en.ts need to be listed —
-// index.ts's t() falls back to the English string for anything missing here,
-// so this file can be filled in incrementally by any Wave2 worker without
-// risking a blank UI string.
 import type { TranslationKey } from './en'
 
-const ja: Partial<Record<TranslationKey, string>> = {
+const ja = {
   'app.title': 'TC Presenter',
   'app.tagline': '資料からスライドを生成し、LLM + TTS で自動発表します。',
 
@@ -289,6 +285,6 @@ const ja: Partial<Record<TranslationKey, string>> = {
   'onboarding.nav.back': '戻る',
   'onboarding.nav.next': '保存して次へ',
   'onboarding.nav.done': '完了',
-}
+} satisfies Record<TranslationKey, string>
 
 export default ja
