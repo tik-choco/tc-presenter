@@ -30,6 +30,7 @@ const en = {
 
   // ---- Sources tab (Wave2 C) -----------------------------------------
   'sources.empty': 'No sources yet. Add one manually below, or publish an article to tc-news’s "note-article" channel.',
+  'sources.emptyAction': 'Add a source',
   'sources.count': '{count} source(s)',
   'sources.filteredCount': '{shown} / {total} source(s)',
   'sources.filter.searchPlaceholder': 'Search by title or content…',
@@ -88,6 +89,9 @@ const en = {
   // ---- Editor tab (Wave2 C) -------------------------------------------
   'editor.decks.title': 'Your decks',
   'editor.decks.empty': 'No decks yet — generate one from your sources.',
+  'editor.decks.emptyNoSources': 'No decks yet. Add a source first, then generate a deck from it.',
+  'editor.decks.emptyGenerate': 'Generate a deck',
+  'editor.goToSources': 'Go to Sources',
   'editor.decks.newButton': 'New deck',
   'editor.decks.load': 'Open',
   'editor.decks.delete': 'Delete',
@@ -217,6 +221,7 @@ const en = {
   // ---- Present tab / player (Wave2 B) -----------------------------------
   'present.emptyTitle': 'No deck to present yet',
   'present.emptyBody': 'Generate or open a deck in Editor first.',
+  'present.emptyAction': 'Go to Editor',
   'present.deckSlideCount': '{count} slide(s)',
   'present.updatedAt': 'Updated {date}',
   'present.start': 'Start presentation',

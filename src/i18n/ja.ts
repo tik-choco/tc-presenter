@@ -28,6 +28,7 @@ const ja = {
 
   // ---- ソースタブ -----------------------------------------------------
   'sources.empty': 'まだソースがありません。下から手動で追加するか、tc-news から「note-article」チャンネルへ記事を共有してください。',
+  'sources.emptyAction': 'ソースを追加',
   'sources.count': '{count} 件のソース',
   'sources.filteredCount': '{shown} / {total} 件のソース',
   'sources.filter.searchPlaceholder': 'タイトル・本文で検索…',
@@ -86,6 +87,9 @@ const ja = {
   // ---- エディタタブ -----------------------------------------------------
   'editor.decks.title': '保存済みデッキ',
   'editor.decks.empty': 'まだデッキがありません — ソースから生成してください。',
+  'editor.decks.emptyNoSources': 'まだデッキがありません。先にソースを追加してから、デッキを生成してください。',
+  'editor.decks.emptyGenerate': 'デッキを生成',
+  'editor.goToSources': 'ソースへ移動',
   'editor.decks.newButton': '新規デッキ',
   'editor.decks.load': '開く',
   'editor.decks.delete': '削除',
@@ -215,6 +219,7 @@ const ja = {
   // ---- 発表タブ/プレイヤー(Wave2 B) --------------------------------------
   'present.emptyTitle': 'まだ発表できるデッキがありません',
   'present.emptyBody': '先にエディタでデッキを生成または開いてください。',
+  'present.emptyAction': 'エディタへ移動',
   'present.deckSlideCount': '{count} 枚',
   'present.updatedAt': '{date} 更新',
   'present.start': '発表を開始',

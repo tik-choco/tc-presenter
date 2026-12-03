@@ -27,6 +27,7 @@ const zh = {
   'errors.voiceListFailed': '无法获取语音列表。',
 
   'sources.empty': '暂无资料。请在下方手动添加，或将文章分享到 tc-news 的“note-article”频道。',
+  'sources.emptyAction': '添加资料',
   'sources.count': '共 {count} 份资料',
   'sources.filteredCount': '显示 {shown} / {total} 份资料',
   'sources.filter.searchPlaceholder': '按标题或内容搜索…',
@@ -84,6 +85,9 @@ const zh = {
 
   'editor.decks.title': '我的演示文稿',
   'editor.decks.empty': '暂无演示文稿。请使用资料生成一份。',
+  'editor.decks.emptyNoSources': '暂无演示文稿。请先添加资料，再用它生成演示文稿。',
+  'editor.decks.emptyGenerate': '生成演示文稿',
+  'editor.goToSources': '前往资料',
   'editor.decks.newButton': '新建演示文稿',
   'editor.decks.load': '打开',
   'editor.decks.delete': '删除',
@@ -205,6 +209,7 @@ const zh = {
 
   'present.emptyTitle': '暂无可演示的文稿',
   'present.emptyBody': '请先在“编辑”页面生成或打开一份演示文稿。',
+  'present.emptyAction': '前往编辑',
   'present.deckSlideCount': '{count} 张幻灯片',
   'present.updatedAt': '更新于 {date}',
   'present.start': '开始演示',

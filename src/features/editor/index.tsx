@@ -833,6 +833,10 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
     window.dispatchEvent(new CustomEvent('tc-presenter:navigate', { detail: { tab: 'settings' } }))
   }
 
+  function goToSources() {
+    window.dispatchEvent(new CustomEvent('tc-presenter:navigate', { detail: { tab: 'sources' } }))
+  }
+
   function handleOpenDeck(id: string) {
     const loaded = loadDeck(id)
     if (loaded) {
@@ -974,7 +978,27 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
         </div>
 
         {decks.length === 0 ? (
-          <div class="edt-empty">{t('editor.decks.empty')}</div>
+          <div class="edt-empty">
+            <p>{t(sources.length === 0 ? 'editor.decks.emptyNoSources' : 'editor.decks.empty')}</p>
+            {sources.length === 0 ? (
+              <button type="button" class="edt-btn edt-btn--primary edt-empty__action" onClick={goToSources}>
+                {t('editor.goToSources')}
+              </button>
+            ) : (
+              !creating && (
+                <button
+                  type="button"
+                  class="edt-btn edt-btn--primary edt-empty__action"
+                  onClick={() => {
+                    setCreating(true)
+                    setMode('library')
+                  }}
+                >
+                  {t('editor.decks.emptyGenerate')}
+                </button>
+              )
+            )}
+          </div>
         ) : (
           <div class="edt-deck-list">
             {decks.map((d) => (
@@ -1033,7 +1057,12 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
           <div class="edt-field">
             <label>{t('editor.create.selectSources', { selected: selectedIds.size, total: sources.length })}</label>
             {sources.length === 0 ? (
-              <div class="edt-empty">{t('editor.create.noSources')}</div>
+              <div class="edt-empty">
+                <p>{t('editor.create.noSources')}</p>
+                <button type="button" class="edt-btn edt-empty__action" onClick={goToSources}>
+                  {t('editor.goToSources')}
+                </button>
+              </div>
             ) : (
               <div class="edt-source-list">
                 {sources.map((s) => (

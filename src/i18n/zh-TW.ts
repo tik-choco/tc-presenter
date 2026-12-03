@@ -27,6 +27,7 @@ const zhTW = {
   'errors.voiceListFailed': '無法取得語音清單。',
 
   'sources.empty': '尚無資料。請在下方手動新增，或將文章分享到 tc-news 的「note-article」頻道。',
+  'sources.emptyAction': '新增資料',
   'sources.count': '共 {count} 份資料',
   'sources.filteredCount': '顯示 {shown} / {total} 份資料',
   'sources.filter.searchPlaceholder': '依標題或內容搜尋…',
@@ -84,6 +85,9 @@ const zhTW = {
 
   'editor.decks.title': '我的簡報',
   'editor.decks.empty': '尚無簡報。請使用資料產生一份。',
+  'editor.decks.emptyNoSources': '尚無簡報。請先新增資料，再用它產生簡報。',
+  'editor.decks.emptyGenerate': '產生簡報',
+  'editor.goToSources': '前往資料',
   'editor.decks.newButton': '新增簡報',
   'editor.decks.load': '開啟',
   'editor.decks.delete': '刪除',
@@ -205,6 +209,7 @@ const zhTW = {
 
   'present.emptyTitle': '尚無可播放的簡報',
   'present.emptyBody': '請先在「編輯」頁面產生或開啟一份簡報。',
+  'present.emptyAction': '前往編輯',
   'present.deckSlideCount': '{count} 張投影片',
   'present.updatedAt': '更新於 {date}',
   'present.start': '開始簡報',

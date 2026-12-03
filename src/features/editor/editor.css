@@ -50,6 +50,10 @@
   animation: fade-in var(--dur-med) var(--ease-out) backwards;
 }
 
+.edt-empty__action {
+  margin-top: 12px;
+}
+
 .edt-deck-list {
   display: flex;
   flex-direction: column;

@@ -55,6 +55,13 @@ export default function PresentTab({ deck, autoStartToken }: PresentTabProps) {
             <strong>{t('present.emptyTitle')}</strong>
           </p>
           <p>{t('present.emptyBody')}</p>
+          <button
+            type="button"
+            class="present-tab__start"
+            onClick={() => window.dispatchEvent(new CustomEvent('tc-presenter:navigate', { detail: { tab: 'editor' } }))}
+          >
+            {t('present.emptyAction')}
+          </button>
         </div>
         <CharacterManager />
       </>

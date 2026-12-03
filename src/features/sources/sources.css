@@ -57,6 +57,10 @@
   border-radius: var(--radius-m);
 }
 
+.src-empty__action {
+  margin-top: 12px;
+}
+
 .src-list {
   display: flex;
   flex-direction: column;

@@ -560,7 +560,20 @@ export default function SourcesTab({ sources, onSourcesChange }: SourcesTabProps
           </div>
         )}
         {sources.length === 0 ? (
-          <div class="src-empty">{t('sources.empty')}</div>
+          <div class="src-empty">
+            <p>{t('sources.empty')}</p>
+            <button
+              type="button"
+              class="src-btn src-btn--primary src-empty__action"
+              onClick={() => {
+                const input = document.getElementById('src-add-title')
+                input?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                input?.focus({ preventScroll: true })
+              }}
+            >
+              {t('sources.emptyAction')}
+            </button>
+          </div>
         ) : filteredSources.length === 0 ? (
           <div class="src-empty">{t('sources.filter.noMatch')}</div>
         ) : (
