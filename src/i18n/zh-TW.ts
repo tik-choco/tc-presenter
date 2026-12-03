@@ -215,6 +215,8 @@ const zhTW = {
   'present.ttsUnavailable': '尚未設定語音合成服務，將依預估閱讀時間自動切換投影片。',
   'present.ttsError': '這張投影片的語音合成失敗，將依預估閱讀時間自動切換到下一張。',
   'present.ttsBrowserError': '瀏覽器語音合成失敗，將依預估閱讀時間自動切換投影片。',
+  'present.ttsSpeechUnavailable': '此瀏覽器無法使用語音朗讀，將不播放聲音，依預估閱讀時間自動切換投影片。',
+  'present.openTtsSettings': '語音合成設定',
   'present.fallbackSpeedLabel': '自動切換時的閱讀速度',
   'present.fallbackSpeedHint': '字/秒（語音合成無法使用時套用）',
   'present.playbackSpeed': '播放速度',

@@ -215,6 +215,8 @@ const zh = {
   'present.ttsUnavailable': '尚未配置语音合成服务，将按预计阅读时间自动切换幻灯片。',
   'present.ttsError': '这张幻灯片的语音合成失败，将按预计阅读时间自动切换到下一张。',
   'present.ttsBrowserError': '浏览器语音合成失败，将按预计阅读时间自动切换幻灯片。',
+  'present.ttsSpeechUnavailable': '此浏览器无法使用语音朗读，将不播放声音，按预计阅读时间自动切换幻灯片。',
+  'present.openTtsSettings': '语音合成设置',
   'present.fallbackSpeedLabel': '自动切换时的阅读速度',
   'present.fallbackSpeedHint': '字/秒（语音合成不可用时使用）',
   'present.playbackSpeed': '播放速度',

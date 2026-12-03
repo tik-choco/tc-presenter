@@ -134,6 +134,16 @@
   animation: rise-in var(--dur-med) var(--ease-out);
 }
 
+.present-notice__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .present-captions {
   flex: 0 0 auto;
   max-width: min(90%, 900px);

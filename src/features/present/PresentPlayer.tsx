@@ -43,7 +43,7 @@ import { lazy, Suspense } from 'preact/compat'
 import type { ComponentType } from 'preact/compat'
 import { SlideView } from '../../components/slides/SlideView'
 import { t } from '../../i18n'
-import { type BrowserSpeechHandle, createBrowserSpeech, isBrowserTtsSupported } from '../../lib/browserTts'
+import { type BrowserSpeechHandle, createBrowserSpeech, isBrowserTtsSupported, listBrowserVoices } from '../../lib/browserTts'
 import { getCachedCaptionTranslation, translateCaption } from '../../lib/captionTranslation'
 import { loadLlmConfig } from '../../lib/llmConfig'
 import { synthesizeSpeech } from '../../lib/tts'
@@ -82,7 +82,8 @@ const MAX_FALLBACK_CPS = 40
 const MIN_DWELL_MS = 1800
 const TICK_MS = 200
 
-type NarrationReason = 'empty' | 'no-tts' | 'error'
+// 'no-speech': the default browser-speech engine is missing or has no voices.
+type NarrationReason = 'empty' | 'no-tts' | 'no-speech' | 'error' | 'browser-error'
 type NarrationSource =
   | { kind: 'audio'; url: string }
   | { kind: 'browser'; text: string; target: Extract<ResolvedNarrationTarget, { kind: 'browser' }> }
@@ -124,12 +125,15 @@ async function loadNarration(
   target: ResolvedNarrationTarget | null,
   text: string,
   cps: number,
+  browserSpeechReady: Promise<boolean>,
 ): Promise<NarrationSource> {
   const trimmed = text.trim()
   if (!trimmed) return { kind: 'fallback', durationMs: estimateNarrationMs(trimmed, cps), reason: 'empty' }
   if (!target) return { kind: 'fallback', durationMs: estimateNarrationMs(trimmed, cps), reason: 'no-tts' }
   if (target.kind === 'browser') {
-    if (!isBrowserTtsSupported()) return { kind: 'fallback', durationMs: estimateNarrationMs(trimmed, cps), reason: 'no-tts' }
+    if (!(await browserSpeechReady)) {
+      return { kind: 'fallback', durationMs: estimateNarrationMs(trimmed, cps), reason: 'no-speech' }
+    }
     return { kind: 'browser', text: trimmed, target }
   }
   try {
@@ -331,6 +335,14 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
     return resolveNarrationTarget(config, modelRef, deck.lang)
   })
 
+  // Checked once per mount: browser speech counts as unavailable when the API
+  // is missing or the OS exposes no voices (speaking would be silent).
+  const [browserSpeechReady] = useState<Promise<boolean>>(() =>
+    ttsTarget?.kind === 'browser' && isBrowserTtsSupported()
+      ? listBrowserVoices().then((voices) => voices.length > 0)
+      : Promise.resolve(false),
+  )
+
   // Same "resolved once at mount" rationale as ttsTarget above — the
   // presenter-character panel (PresentTab -> vrm/CharacterManager.tsx) only
   // edits this while the player isn't mounted anyway (PresentTab unmounts
@@ -364,7 +376,7 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
     const cached = cache.get(index)
     if (cached) return cached
     const slide = slides[index]
-    const promise = loadNarration(ttsTarget, slide.speakerNotes, fallbackCpsRef.current).then((result) => {
+    const promise = loadNarration(ttsTarget, slide.speakerNotes, fallbackCpsRef.current, browserSpeechReady).then((result) => {
       if (result.kind === 'audio') objectUrlsRef.current.add(result.url)
       return result
     })
@@ -372,15 +384,15 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
     return promise
   }
 
-  const fallbackFromError = useCallback((): NarrationSource => {
+  const fallbackFromError = useCallback((reason: NarrationReason = 'error'): NarrationSource => {
     const notes = getSlide()?.speakerNotes ?? ''
     const fallback: NarrationSource = {
       kind: 'fallback',
       durationMs: estimateNarrationMs(notes, fallbackCpsRef.current),
-      reason: 'error',
+      reason,
     }
     narrationRef.current = fallback
-    setNotice('error')
+    setNotice(reason)
     setTotalMs(fallback.durationMs)
     spentRef.current = 0
     return fallback
@@ -438,7 +450,7 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
           },
           onError: () => {
             browserHandleRef.current = null
-            fallbackFromError()
+            fallbackFromError('browser-error')
             applyPlayPause()
           },
         })
@@ -828,7 +840,15 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
   }, [slide, deck.slides])
 
   const noticeText =
-    notice === 'error' ? t('present.ttsError') : notice === 'no-tts' ? t('present.ttsUnavailable') : null
+    notice === 'error'
+      ? t('present.ttsError')
+      : notice === 'browser-error'
+        ? t('present.ttsBrowserError')
+        : notice === 'no-speech'
+          ? t('present.ttsSpeechUnavailable')
+          : notice === 'no-tts'
+            ? t('present.ttsUnavailable')
+            : null
 
   // Lip-sync drive signal: true whenever narration (real TTS audio or the
   // estimated-reading-time fallback timer) is actively advancing, i.e. the
@@ -949,7 +969,24 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
       )}
 
       {(stagePopupBlocked || noticeText) && (
-        <div class="present-notice">{stagePopupBlocked ? t('present.stagePopupBlocked') : noticeText}</div>
+        <div class="present-notice" role="status">
+          {stagePopupBlocked ? (
+            t('present.stagePopupBlocked')
+          ) : (
+            <>
+              {noticeText}{' '}
+              <button
+                type="button"
+                class="present-notice__link"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('tc-presenter:navigate', { detail: { tab: 'settings' } }))
+                }}
+              >
+                {t('present.openTtsSettings')}
+              </button>
+            </>
+          )}
+        </div>
       )}
 
       {showCaptions && slide.speakerNotes.trim() && (

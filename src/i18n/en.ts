@@ -227,6 +227,8 @@ const en = {
   'present.ttsUnavailable': 'No TTS provider configured — auto-advancing by estimated reading time.',
   'present.ttsError': 'Speech synthesis failed for this slide — auto-advancing by estimated reading time.',
   'present.ttsBrowserError': 'Browser speech synthesis failed — auto-advancing by estimated reading time.',
+  'present.ttsSpeechUnavailable': 'Speech isn’t available in this browser — slides advance by estimated reading time, without audio.',
+  'present.openTtsSettings': 'TTS settings',
   'present.fallbackSpeedLabel': 'Auto-advance reading speed',
   'present.fallbackSpeedHint': 'characters / second (used when TTS is unavailable)',
   'present.playbackSpeed': 'Playback speed',

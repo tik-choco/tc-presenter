@@ -225,6 +225,8 @@ const ja = {
   'present.ttsUnavailable': 'TTS プロバイダが未設定です — 推定読み上げ時間で自動的に送ります。',
   'present.ttsError': 'このスライドの音声合成に失敗しました — 推定読み上げ時間で自動的に送ります。',
   'present.ttsBrowserError': 'ブラウザ音声合成に失敗しました — 推定読み上げ時間で自動的に送ります。',
+  'present.ttsSpeechUnavailable': 'このブラウザでは音声読み上げを利用できません — 音声なしで推定読み上げ時間に合わせて送ります。',
+  'present.openTtsSettings': 'TTS 設定',
   'present.fallbackSpeedLabel': '自動送りの読み上げ速度',
   'present.fallbackSpeedHint': '文字/秒(TTS が使えない場合に使用)',
   'present.playbackSpeed': '再生速度',
