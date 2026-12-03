@@ -33,7 +33,7 @@ function inputValue(event: Event): string {
   return (event.target as HTMLInputElement).value
 }
 
-export function Onboarding(props: { onClose: () => void }) {
+export function Onboarding(props: { onClose: () => void; onPlaySample: () => void }) {
   const [step, setStep] = useState(0)
 
   // LLM draft starts from the shared config's current default model so
@@ -112,6 +112,10 @@ export function Onboarding(props: { onClose: () => void }) {
             <h2 class="ob-title">{t('onboarding.welcome.title')}</h2>
             <p class="ob-text">{t('onboarding.welcome.body1')}</p>
             <p class="ob-text">{t('onboarding.welcome.body2')}</p>
+            <button class="ob-btn" type="button" onClick={props.onPlaySample}>
+              <Presentation size={16} />
+              {t('onboarding.welcome.playSample')}
+            </button>
           </div>
         )}
 

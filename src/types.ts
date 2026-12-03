@@ -758,6 +758,8 @@ export interface PresentPlayerProps {
   onExit: () => void
   /** Start auto-playing (TTS + auto-advance) immediately on mount. Default true. */
   autoPlay?: boolean
+  /** Use browser speech and the timing fallback regardless of voice settings. */
+  browserNarrationOnly?: boolean
   /** Model reference; omitted uses the configured task or shared default. */
   modelRef?: ModelRefV1
 }

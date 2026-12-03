@@ -41,6 +41,7 @@ function isTabId(value: unknown): value is TabId {
 const SourcesTab = lazy(() => import('./features/sources')) as ComponentType<SourcesTabProps>
 const EditorTab = lazy(() => import('./features/editor')) as ComponentType<EditorTabProps>
 const PresentTab = lazy(() => import('./features/present')) as ComponentType<PresentTabProps>
+const SamplePresentation = lazy(() => import('./features/present/SamplePresentation'))
 const SettingsTab = lazy(() => import('./features/settings')) as ComponentType<SettingsTabProps>
 
 export function App() {
@@ -60,6 +61,7 @@ export function App() {
 
   // First-run wizard: shown once on a fresh install, and re-openable from the
   // settings screen. Closing it (any path) marks onboarding done.
+  const [playingSample, setPlayingSample] = useState(false)
   const [showOnboarding, setShowOnboarding] = useState(() => shouldShowOnboarding())
   useEffect(() => subscribeOnboardingRequests(() => setShowOnboarding(true)), [])
 
@@ -93,6 +95,19 @@ export function App() {
       setDeck(loaded)
       setTab('editor')
     }
+  }
+
+  function playSample() {
+    closeOnboarding()
+    setPlayingSample(true)
+  }
+
+  if (playingSample) {
+    return (
+      <Suspense fallback={<div class="app-loading">{t('common.loading')}</div>}>
+        <SamplePresentation onExit={() => setPlayingSample(false)} />
+      </Suspense>
+    )
   }
 
   return (
@@ -133,7 +148,7 @@ export function App() {
       </main>
 
       <GenerateQueueToast onOpenDeck={handleOpenGeneratedDeck} />
-      {showOnboarding && <Onboarding onClose={closeOnboarding} />}
+      {showOnboarding && <Onboarding onClose={closeOnboarding} onPlaySample={playSample} />}
     </div>
   )
 }

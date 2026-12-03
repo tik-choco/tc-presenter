@@ -284,8 +284,8 @@ const en = {
   'onboarding.welcome.title': 'Welcome to TC Presenter!',
   'onboarding.welcome.body1':
     'TC Presenter turns your sources into AI-generated slide decks, then auto-narrates them with an LLM and text-to-speech.',
-  'onboarding.welcome.body2':
-    "Let's set up your LLM connection first — you can always change it later from the Settings tab.",
+  'onboarding.welcome.body2': 'Play a short sample or continue to set up your own deck.',
+  'onboarding.welcome.playSample': 'Play sample deck',
   'onboarding.llm.title': 'Connect an LLM',
   'onboarding.llm.body': 'Any OpenAI-compatible API works here — OpenAI itself, LM Studio, Ollama, and more.',
   'onboarding.llm.baseUrl': 'Base URL',

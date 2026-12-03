@@ -268,7 +268,8 @@ const zhTW = {
 
   'onboarding.welcome.title': '歡迎使用 TC Presenter！',
   'onboarding.welcome.body1': 'TC Presenter 可根據你的資料自動產生投影片，並使用大型語言模型和語音合成自動配音。',
-  'onboarding.welcome.body2': '請先設定大型語言模型的連線。之後可隨時在「設定」頁面修改。',
+  'onboarding.welcome.body2': '你可以播放簡短的範例，也可以繼續設定並製作自己的簡報。',
+  'onboarding.welcome.playSample': '播放範例簡報',
   'onboarding.llm.title': '連接大型語言模型',
   'onboarding.llm.body': '支援任何與 OpenAI 相容的 API，包括 OpenAI、LM Studio 和 Ollama。',
   'onboarding.llm.baseUrl': 'API 基礎網址',

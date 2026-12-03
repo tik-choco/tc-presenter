@@ -282,7 +282,8 @@ const ja = {
   'onboarding.welcome.title': 'TC Presenter へようこそ！',
   'onboarding.welcome.body1':
     'TC Presenter は、手元の資料(ソース)から AI がスライドデッキを生成し、LLM と音声合成(TTS)で自動的に発表してくれるアプリです。',
-  'onboarding.welcome.body2': 'まず LLM の接続設定だけ準備しましょう。あとから設定タブでいつでも変更できます。',
+  'onboarding.welcome.body2': '短いサンプルを再生するか、そのまま設定に進んで自分のデッキを作成できます。',
+  'onboarding.welcome.playSample': 'サンプルデッキを再生',
   'onboarding.llm.title': 'LLMの接続設定',
   'onboarding.llm.body': 'OpenAI互換のAPIであれば何でも利用できます(OpenAI 本体、LM Studio、Ollama など)。',
   'onboarding.llm.baseUrl': 'ベースURL',

@@ -153,7 +153,7 @@ async function loadNarration(
 
 const BASE_WIDTH = 1280
 
-export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: PresentPlayerProps) {
+export function PresentPlayer({ deck, onExit, autoPlay = true, browserNarrationOnly = false, modelRef }: PresentPlayerProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(autoPlay)
   const [isLoading, setIsLoading] = useState(true)
@@ -332,8 +332,7 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
   // Resolved once at mount — a mounted player's TTS target doesn't change
   // mid-presentation even if Settings is edited in another tab.
   const [ttsTarget] = useState<ResolvedNarrationTarget | null>(() => {
-    const config = loadLlmConfig()
-    return resolveNarrationTarget(config, modelRef, deck.lang)
+    return resolveNarrationTarget(browserNarrationOnly ? null : loadLlmConfig(), modelRef, deck.lang)
   })
 
   // Checked once per mount: browser speech counts as unavailable when the API
