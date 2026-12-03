@@ -60,6 +60,7 @@ import {
   savePlaybackSpeed,
   type PlaybackSpeed,
 } from '../settings/localPrefs'
+import { PracticeScriptLink } from './PracticeScriptLink'
 import { SlideGridOverlay } from './SlideGridOverlay'
 import type { PresentPlayerProps, Slide } from '../../types'
 import { loadPresenterCharacterSettings } from '../../vrm/characterSettings'
@@ -942,6 +943,7 @@ export function PresentPlayer({ deck, onExit, autoPlay = true, modelRef }: Prese
           <div class="present-tool__notes">
             <h3 class="present-tool__notes-title">{t('present.notesTitle')}</h3>
             <p class="present-tool__notes-body">{slide.speakerNotes.trim() || t('present.notesEmpty')}</p>
+            <PracticeScriptLink deck={deck} className="present-tool__practice" />
           </div>
         </div>
       ) : (

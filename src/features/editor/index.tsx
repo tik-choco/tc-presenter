@@ -1,3 +1,4 @@
+import { PracticeScriptLink } from '../present/PracticeScriptLink'
 import { Switch } from '@tik-choco/mistai/preact'
 import type { ModelRefV1 } from '@tik-choco/mistai/llm-config'
 import { TaskModelOverride } from '../../components/TaskModelOverride'
@@ -476,6 +477,7 @@ function useFitScale(baseWidth: number) {
 // the master/detail edt-workspace layout — thumbnails live in the rail).
 
 interface SlideDetailCardProps {
+  deck: Deck
   slide: Slide
   theme: DeckTheme
   pageTotal: number
@@ -490,6 +492,7 @@ interface SlideDetailCardProps {
 }
 
 function SlideDetailCard({
+  deck,
   slide,
   theme,
   pageTotal,
@@ -574,8 +577,9 @@ function SlideDetailCard({
           <textarea
             rows={3}
             value={slide.speakerNotes}
-            onChange={(e) => onChange({ speakerNotes: e.currentTarget.value })}
+            onInput={(e) => onChange({ speakerNotes: e.currentTarget.value })}
           />
+          <PracticeScriptLink deck={deck} className="edt-btn" />
         </div>
 
         <div class="edt-grid">
@@ -1250,7 +1254,7 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
               <input
                 type="text"
                 value={deck.title}
-                onChange={(e) => commitDeck({ ...deck, title: e.currentTarget.value })}
+                onInput={(e) => commitDeck({ ...deck, title: e.currentTarget.value })}
               />
             </div>
             <div class="edt-field">
@@ -1322,6 +1326,7 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
               {selectedSlide ? (
                 <SlideDetailCard
                   key={selectedSlide.id}
+                  deck={deck}
                   slide={selectedSlide}
                   theme={deck.theme}
                   pageTotal={deck.slides.length}

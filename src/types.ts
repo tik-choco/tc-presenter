@@ -413,7 +413,7 @@ export interface DeckSummary {
  * notes-tc-news.md §3(b)); 'tc-note' is populated by subscribing to the
  * sharedBus `note-doc-index` topic (see lib/noteDocIndex.ts and
  * notes-tc-note.md); other origins are added locally by the user. */
-export type SourceMaterialOrigin = 'manual' | 'tc-news' | 'tc-note' | 'file' | 'url'
+export type SourceMaterialOrigin = 'manual' | 'tc-news' | 'tc-note' | 'tc-papers' | 'file' | 'url'
 
 export interface SourceMaterialLink {
   title: string

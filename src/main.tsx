@@ -29,7 +29,7 @@ if (isStageWindow()) {
     app: 'tc-presenter',
     busVersion: BUS_VERSION,
     publishes: [],
-    // Subscribes to tc-news's/tc-note's `note-article` topic (see
+    // Subscribes to the News, Note and Papers `note-article` topic (see
     // features/sources/newsArticleAdapter.ts) and tc-note's `note-doc-index`
     // topic (see lib/noteDocIndex.ts) to ingest articles/notes as
     // SourceMaterial.

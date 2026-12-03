@@ -136,6 +136,11 @@
     transform var(--dur-fast) var(--ease);
 }
 
+a.edt-btn {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
 .edt-btn__spinner {
   animation: edt-btn-spin 1s linear infinite;
 }

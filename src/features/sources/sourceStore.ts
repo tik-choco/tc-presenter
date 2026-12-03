@@ -31,6 +31,7 @@ function isSourceMaterial(value: unknown): value is SourceMaterial {
     record.origin === 'manual' ||
     record.origin === 'tc-news' ||
     record.origin === 'tc-note' ||
+    record.origin === 'tc-papers' ||
     record.origin === 'file' ||
     record.origin === 'url'
   return (

@@ -41,7 +41,7 @@ const { read: readShared, subscribe: subscribeShared } = createSharedBus('tc-pre
 // searchable/filterable by origin.
 const SOURCE_PAGE_SIZE = 30
 
-const SOURCE_ORIGINS: SourceMaterialOrigin[] = ['manual', 'tc-news', 'tc-note', 'url', 'file']
+const SOURCE_ORIGINS: SourceMaterialOrigin[] = ['manual', 'tc-news', 'tc-note', 'tc-papers', 'url', 'file']
 
 function newId(): string {
   try {
@@ -422,9 +422,8 @@ export default function SourcesTab({ sources, onSourcesChange }: SourcesTabProps
     onChangeRef.current(next)
   }, [])
 
-  // Subscribe to the `note-article` sharedBus channel (published by both
-  // tc-news's chatShare.ts and tc-note's shareArticle.ts — see
-  // newsArticleAdapter.ts's header comment). Registered once (refs avoid
+  // Subscribe to the shared articles and reviews published by News, Note
+  // and Papers. Registered once (refs avoid
   // needing to resubscribe on every `sources` change); an initial
   // readShared() call also covers the case where a publisher fired before
   // this tab ever mounted. Body resolution can involve an async CID fetch.
@@ -432,7 +431,7 @@ export default function SourcesTab({ sources, onSourcesChange }: SourcesTabProps
   useEffect(() => {
     async function ingest(record: SharedRecord) {
       try {
-        const material = await sourceMaterialFromNoteArticle(record)
+        const material = await sourceMaterialFromNoteArticle(record, t('sources.papers.untitled'))
         if (!material) {
           setArticleError('sources.tcNews.error.incomplete')
           return
