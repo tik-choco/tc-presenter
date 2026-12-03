@@ -2,7 +2,7 @@ import { Switch } from '@tik-choco/mistai/preact'
 import type { ModelRefV1 } from '@tik-choco/mistai/llm-config'
 import { TaskModelOverride } from '../../components/TaskModelOverride'
 import { aiText } from '../../i18n/ai'
-import { emptyLlmConfig } from '../../lib/llmConfig'
+import { taskSettings } from '../../lib/aiSettings'
 import '@tik-choco/mistai/ui.css'
 // Wave2 C owns this feature: deck/slide editor UI (reorder, edit bullets,
 // pick a generated deck to revise, trigger features/generate for new decks).
@@ -37,7 +37,7 @@ import { FileDown, FileText, Film, ImagePlus, Trash2 } from 'lucide-preact'
 import './editor.css'
 import { t } from '../../i18n'
 import { deleteDeck, listDecks, loadDeck, saveDeck } from '../../lib/kv'
-import { loadLlmConfig, subscribeLlmConfig, type SharedLlmConfigV1 } from '../../lib/llmConfig'
+import { emptyLlmConfig, loadLlmConfig, resolveModel, subscribeLlmConfig, type SharedLlmConfigV1 } from '../../lib/llmConfig'
 import { enqueueGenerateJob, subscribeGenerateJobs, getGenerateJobs } from '../../lib/generateJobs'
 import { enqueueExportJob } from '../../lib/exportJobs'
 import { deleteImageAsset, getCachedImageAsset, getImageAsset, putImageAsset } from '../../lib/imageStore'
@@ -650,7 +650,7 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
   const [llmConfig, setLlmConfig] = useState<SharedLlmConfigV1 | null>(() => loadLlmConfig())
   useEffect(() => subscribeLlmConfig(setLlmConfig), [])
 
-  const [genError, setGenError] = useState<string | null>(null)
+  const [genError, setGenError] = useState<'noSources' | 'noModel' | null>(null)
   const [queuedNotice, setQueuedNotice] = useState(false)
   const [score, setScore] = useState<DeckScore | null>(null)
   const [presentHint, setPresentHint] = useState(false)
@@ -754,7 +754,13 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
     event.preventDefault()
     const selected = sources.filter((s) => selectedIds.has(s.id))
     if (selected.length === 0) {
-      setGenError(t('editor.create.error.noSources'))
+      setGenError('noSources')
+      return
+    }
+
+    const planningRef = modelRef === null ? undefined : modelRef ?? taskSettings('orchestrator').ref
+    if (!resolveModel(llmConfig ?? emptyLlmConfig(), planningRef)) {
+      setGenError('noModel')
       return
     }
 
@@ -1143,7 +1149,22 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
             </button>
           </div>
 
-          {genError && <div class="edt-error">{genError}</div>}
+          {genError && (
+            <div class="edt-error">
+              <div role="alert">
+                {genError === 'noModel' ? aiText('generateModelMissing') : t('editor.create.error.noSources')}
+              </div>
+              {genError === 'noModel' && (
+                <div class="edt-panel__actions">
+                  <button type="button" class="edt-btn" onClick={() => {
+                    window.dispatchEvent(new CustomEvent('tc-presenter:navigate', { detail: { tab: 'settings' } }))
+                  }}>
+                    {aiText('openConnections')}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </form>
       )}
 
