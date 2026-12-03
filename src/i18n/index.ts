@@ -6,12 +6,13 @@
 import en, { type TranslationKey } from './en'
 import ja from './ja'
 import zh from './zh'
+import zhTW from './zh-TW'
 
 export type Locale = 'en' | 'ja' | 'zh-CN' | 'zh-TW'
 export type { TranslationKey }
 
 const STORAGE_KEY = 'tc-presenter-locale'
-const CATALOGS: Record<Locale, Partial<Record<TranslationKey, string>>> = { en, ja, 'zh-CN': zh, 'zh-TW': {} }
+const CATALOGS: Record<Locale, Partial<Record<TranslationKey, string>>> = { en, ja, 'zh-CN': zh, 'zh-TW': zhTW }
 
 function isLocale(value: string | null): value is Locale {
   return value === 'en' || value === 'ja' || value === 'zh-CN' || value === 'zh-TW'
