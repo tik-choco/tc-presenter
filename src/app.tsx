@@ -53,6 +53,8 @@ export function App() {
   const aiSettings = useAiSettings()
   useRoomProviders({ config, roomProvide: aiSettings.roomProvide, consumers: rooms, taskRefs: Object.values(aiSettings.tasks).map(task => task.ref), settingsOpen: tab === 'settings' })
   const [sources, setSources] = useState<SourceMaterial[]>([])
+  const [creating, setCreating] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [deck, setDeck] = useState<Deck | null>(null)
   // Bumped whenever a navigate event asks Present to auto-start (see below);
   // PresentTab uses this as a one-shot token so only that explicit request
@@ -141,7 +143,13 @@ export function App() {
       <main class="app-main">
         <Suspense fallback={<div class="app-loading">{t('common.loading')}</div>}>
           {tab === 'sources' && <SourcesTab sources={sources} onSourcesChange={setSources} />}
-          {tab === 'editor' && <EditorTab deck={deck} onDeckChange={setDeck} sources={sources} />}
+          {tab === 'editor' && (
+            <EditorTab
+              deck={deck} onDeckChange={setDeck} sources={sources}
+              creating={creating} setCreating={setCreating}
+              selectedIds={selectedIds} setSelectedIds={setSelectedIds}
+            />
+          )}
           {tab === 'present' && <PresentTab deck={deck} autoStartToken={presentAutoStartToken} />}
           {tab === 'settings' && <SettingsTab />}
         </Suspense>

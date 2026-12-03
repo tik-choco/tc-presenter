@@ -778,6 +778,10 @@ export interface SourcesTabProps {
 }
 
 export interface EditorTabProps {
+  creating: boolean
+  setCreating: (creating: boolean) => void
+  selectedIds: Set<string>
+  setSelectedIds: (ids: Set<string>) => void
   deck: Deck | null
   onDeckChange: (deck: Deck) => void
   sources: SourceMaterial[]

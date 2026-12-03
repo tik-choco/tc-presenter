@@ -22,7 +22,7 @@ npm run typecheck # tsc -b --noEmit only
 
 The mistlib engine (`@tik-choco/mistlib`) and JS wrapper (`@tik-choco/mistlib-web`) come from npm. For local engine development, see `MISTLIB_LOCAL` in `.env.example`.
 
-The app works with no LLM configured: Sources/Editor/Present all render, and deck generation simply reports a "no provider configured" error until you add one in Settings.
+The app works with no LLM configured: Sources/Editor/Present all render, and the Editor shows a setup prompt beside the generation controls until deck planning and slide generation have models.
 
 ## AI settings
 

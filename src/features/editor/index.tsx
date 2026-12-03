@@ -3,13 +3,13 @@ import { Switch } from '@tik-choco/mistai/preact'
 import type { ModelRefV1 } from '@tik-choco/mistai/llm-config'
 import { TaskModelOverride } from '../../components/TaskModelOverride'
 import { aiText } from '../../i18n/ai'
-import { taskSettings } from '../../lib/aiSettings'
+import { useAiSettings } from '../../lib/aiSettings'
 import '@tik-choco/mistai/ui.css'
 // Wave2 C owns this feature: deck/slide editor UI (reorder, edit bullets,
 // pick a generated deck to revise, trigger features/generate for new decks).
 //
 // Contract (types.ts): default-export a Preact component accepting
-// `EditorTabProps { deck, onDeckChange, sources }`. `deck` may be null
+// `EditorTabProps`. `deck` may be null
 // (nothing generated/loaded yet); `sources` is read-only here (owned by the
 // Sources tab). Persistence to lib/kv.ts (listDecks/saveDeck/deleteDeck) is
 // this feature's responsibility, not app.tsx's.
@@ -615,12 +615,9 @@ function SlideDetailCard({
 
 // ---------------------------------------------------------------------------
 
-export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProps) {
+export default function EditorTab({ deck, onDeckChange, sources, creating, setCreating, selectedIds, setSelectedIds }: EditorTabProps) {
   const [decks, setDecks] = useState<DeckSummary[]>(() => listDecks())
   const [mode, setMode] = useState<'library' | 'edit'>(deck ? 'edit' : 'library')
-  const [creating, setCreating] = useState(false)
-
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [language, setLanguage] = useState('en')
   const [slideCountMode, setSlideCountMode] = useState<'auto' | 'cap'>('auto')
   const [maxSlides, setMaxSlides] = useState('12')
@@ -642,25 +639,24 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
   const [useVisionJudge, setUseVisionJudge] = useState(() => Boolean(loadVisionRef()))
   const [threshold, setThreshold] = useState(String(DEFAULT_QUALITY_THRESHOLD))
   const [maxRefine, setMaxRefine] = useState(String(DEFAULT_MAX_REFINE_ITERATIONS))
-  // Orchestrator/worker role defaults set once in Settings (localPrefs.ts's
-  // GenerateRolePrefs): the pickers below start from them so a run needs no
-  // per-run model configuration — matching the vision judge's "configure it
-  // once and generation just works" precedent (useVisionJudge above). Each
-  // picker remains a per-run override; changing it here never writes back to
-  // the saved prefs (Settings stays the single place that edits defaults).
   const [roleDefaults] = useState(loadGenerateRolePrefs)
-  const [modelRef, setModelRef] = useState<ModelRefV1 | null | undefined>(roleDefaults.orchestratorRef)
+  const [modelRef, setModelRef] = useState<ModelRefV1 | null>()
   const [compactPrompt, setCompactPrompt] = useState(false)
   const [batchRefine, setBatchRefine] = useState(false)
   // Orchestrator/worker split (types.ts GenerateOptions.workerRef doc):
   // Unassigned workers use the shared default. Concurrency starts at one.
-  const [workerRef, setWorkerRef] = useState<ModelRefV1 | null | undefined>(roleDefaults.workerRef)
+  const [workerRef, setWorkerRef] = useState<ModelRefV1 | null>()
   const [workerConcurrency, setWorkerConcurrency] = useState(String(roleDefaults.workerConcurrency))
 
   const [llmConfig, setLlmConfig] = useState<SharedLlmConfigV1 | null>(() => loadLlmConfig())
   useEffect(() => subscribeLlmConfig(setLlmConfig), [])
 
-  const [genError, setGenError] = useState<'noSources' | 'noModel' | null>(null)
+  const { tasks } = useAiSettings()
+  const config = llmConfig ?? emptyLlmConfig()
+  const planningRef = modelRef === undefined ? tasks.orchestrator?.ref : modelRef
+  const slideRef = workerRef === undefined ? tasks.worker?.ref : workerRef
+  const needsModel = !resolveModel(config, planningRef ?? undefined) || !resolveModel(config, slideRef ?? undefined)
+  const selected = sources.filter((source) => selectedIds.has(source.id))
   const [queuedNotice, setQueuedNotice] = useState(false)
   const [score, setScore] = useState<DeckScore | null>(null)
   const [presentHint, setPresentHint] = useState(false)
@@ -762,29 +758,15 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
   }
 
   function toggleSource(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+    const next = new Set(selectedIds)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    setSelectedIds(next)
   }
 
   function handleGenerate(event: JSX.TargetedEvent<HTMLFormElement>) {
     event.preventDefault()
-    const selected = sources.filter((s) => selectedIds.has(s.id))
-    if (selected.length === 0) {
-      setGenError('noSources')
-      return
-    }
-
-    const planningRef = modelRef === null ? undefined : modelRef ?? taskSettings('orchestrator').ref
-    if (!resolveModel(llmConfig ?? emptyLlmConfig(), planningRef)) {
-      setGenError('noModel')
-      return
-    }
-
-    setGenError(null)
+    if (selected.length === 0 || needsModel) return
 
     const maxSlidesNum = slideCountMode === 'cap' && maxSlides.trim() ? Number(maxSlides.trim()) : undefined
     const thresholdNum = Number(threshold.trim())
@@ -957,6 +939,17 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
     enqueueExportJob('video', deck)
   }
 
+  const setupPrompt = needsModel && (
+    <div class="edt-error">
+      <div role="status">{aiText('generateModelMissing')}</div>
+      <div class="edt-panel__actions">
+        <button type="button" class="edt-btn" onClick={openSettings}>
+          {aiText('openConnections')}
+        </button>
+      </div>
+    </div>
+  )
+
   return (
     <div class="edt-tab">
       <div class="edt-panel">
@@ -972,7 +965,7 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
               type="button"
               class="edt-btn edt-btn--primary"
               onClick={() => {
-                setCreating((v) => !v)
+                setCreating(!creating)
                 setMode('library')
               }}
             >
@@ -980,6 +973,8 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
             </button>
           </div>
         </div>
+
+        {!creating && setupPrompt}
 
         {decks.length === 0 ? (
           <div class="edt-empty">
@@ -1059,7 +1054,7 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
           </div>
 
           <div class="edt-field">
-            <label>{t('editor.create.selectSources', { selected: selectedIds.size, total: sources.length })}</label>
+            <label>{t('editor.create.selectSources', { selected: selected.length, total: sources.length })}</label>
             {sources.length === 0 ? (
               <div class="edt-empty">
                 <p>{t('editor.create.noSources')}</p>
@@ -1118,7 +1113,7 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
             </div>
             <div class="edt-field">
               <label>{aiText('orchestrator')}</label>
-              <TaskModelOverride config={llmConfig ?? emptyLlmConfig()} value={modelRef} onChange={setModelRef} task="orchestrator" />
+              <TaskModelOverride config={config} value={planningRef} onChange={setModelRef} task="orchestrator" />
             </div>
           </div>
 
@@ -1178,7 +1173,7 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
               </div>
               <div class="edt-field">
                 <label>{aiText('worker')}</label>
-                <TaskModelOverride config={llmConfig ?? emptyLlmConfig()} value={workerRef} onChange={setWorkerRef} task="worker" />
+                <TaskModelOverride config={config} value={slideRef} onChange={setWorkerRef} task="worker" />
               </div>
               <div class="edt-field">
                 <label>{t('editor.create.workerConcurrency')}</label>
@@ -1193,29 +1188,15 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
             </div>
           )}
 
+          {setupPrompt}
           <div class="edt-panel__actions">
-            <button type="submit" class="edt-btn edt-btn--primary" disabled={selectedIds.size === 0}>
+            <button type="submit" class="edt-btn edt-btn--primary" disabled={selected.length === 0 || needsModel}>
               {t('editor.create.submit')}
             </button>
             <button type="button" class="edt-btn" onClick={() => setCreating(false)}>
               {t('editor.create.cancel')}
             </button>
           </div>
-
-          {genError && (
-            <div class="edt-error">
-              <div role="alert">
-                {genError === 'noModel' ? aiText('generateModelMissing') : t('editor.create.error.noSources')}
-              </div>
-              {genError === 'noModel' && (
-                <div class="edt-panel__actions">
-                  <button type="button" class="edt-btn" onClick={openSettings}>
-                    {aiText('openConnections')}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
         </form>
       )}
 
