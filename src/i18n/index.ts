@@ -1,16 +1,17 @@
-// Minimal i18n: two flat catalogs (en/ja), en is both the default locale and
-// the fallback for any key missing from ja. UI default is English (PLAN.md:
+// Minimal i18n: flat catalogs, with en as both the default locale and
+// the fallback for any missing key. UI default is English (PLAN.md:
 // "UI既定は en、世界向け") — this is the *interface* language, independent of
 // `Deck.lang` (the *content* language a deck is generated in, see types.ts).
 
 import en, { type TranslationKey } from './en'
 import ja from './ja'
+import zh from './zh'
 
 export type Locale = 'en' | 'ja' | 'zh-CN' | 'zh-TW'
 export type { TranslationKey }
 
 const STORAGE_KEY = 'tc-presenter-locale'
-const CATALOGS: Record<Locale, Partial<Record<TranslationKey, string>>> = { en, ja, 'zh-CN': {}, 'zh-TW': {} }
+const CATALOGS: Record<Locale, Partial<Record<TranslationKey, string>>> = { en, ja, 'zh-CN': zh, 'zh-TW': {} }
 
 function isLocale(value: string | null): value is Locale {
   return value === 'en' || value === 'ja' || value === 'zh-CN' || value === 'zh-TW'

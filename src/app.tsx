@@ -5,7 +5,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { lazy, Suspense } from 'preact/compat'
 import { Moon, Sun } from 'lucide-preact'
 import { useTheme } from './hooks/useTheme'
-import { t } from './i18n'
+import { getLocale, subscribeLocale, t } from './i18n'
 import GenerateQueueToast from './components/GenerateQueueToast'
 import { Onboarding } from './components/Onboarding'
 import { loadDeck } from './lib/kv'
@@ -45,6 +45,8 @@ const SettingsTab = lazy(() => import('./features/settings')) as ComponentType<S
 
 export function App() {
   const { theme, toggleTheme } = useTheme()
+  const [, setUiLocale] = useState(getLocale)
+  useEffect(() => subscribeLocale(setUiLocale), [])
   const [tab, setTab] = useState<TabId>('sources')
   const { config } = useLlmConfig()
   const aiSettings = useAiSettings()
