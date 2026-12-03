@@ -38,7 +38,13 @@ import './editor.css'
 import { t } from '../../i18n'
 import { deleteDeck, listDecks, loadDeck, saveDeck } from '../../lib/kv'
 import { emptyLlmConfig, loadLlmConfig, resolveModel, subscribeLlmConfig, type SharedLlmConfigV1 } from '../../lib/llmConfig'
-import { enqueueGenerateJob, subscribeGenerateJobs, getGenerateJobs } from '../../lib/generateJobs'
+import {
+  cancelGenerateJob,
+  enqueueGenerateJob,
+  subscribeGenerateJobs,
+  getGenerateJobs,
+  type GenerateJob,
+} from '../../lib/generateJobs'
 import { enqueueExportJob } from '../../lib/exportJobs'
 import { deleteImageAsset, getCachedImageAsset, getImageAsset, putImageAsset } from '../../lib/imageStore'
 import { describeImage } from '../../lib/imageDescribe'
@@ -694,6 +700,16 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
   )
   const liveEvent = liveProgress?.evt ?? null
 
+  // Most recent failed generation job, so a request failure is reported
+  // here (with a way to fix it) and not only in the queue toast. Dismissing
+  // it removes the job from the queue as well.
+  const findFailedJob = () =>
+    getGenerateJobs()
+      .filter((j) => j.status === 'failed')
+      .reduce<GenerateJob | null>((latest, j) => (!latest || j.id > latest.id ? j : latest), null)
+  const [failedJob, setFailedJob] = useState<GenerateJob | null>(findFailedJob)
+  useEffect(() => subscribeGenerateJobs(() => setFailedJob(findFailedJob())), [])
+
   useEffect(() => {
     if (!queuedNotice) return
     const timer = setTimeout(() => setQueuedNotice(false), 4000)
@@ -811,6 +827,10 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
     enqueueGenerateJob({ label, sources: selected, opts, theme })
     setCreating(false)
     setQueuedNotice(true)
+  }
+
+  function openSettings() {
+    window.dispatchEvent(new CustomEvent('tc-presenter:navigate', { detail: { tab: 'settings' } }))
   }
 
   function handleOpenDeck(id: string) {
@@ -1156,9 +1176,7 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
               </div>
               {genError === 'noModel' && (
                 <div class="edt-panel__actions">
-                  <button type="button" class="edt-btn" onClick={() => {
-                    window.dispatchEvent(new CustomEvent('tc-presenter:navigate', { detail: { tab: 'settings' } }))
-                  }}>
+                  <button type="button" class="edt-btn" onClick={openSettings}>
                     {aiText('openConnections')}
                   </button>
                 </div>
@@ -1169,6 +1187,23 @@ export default function EditorTab({ deck, onDeckChange, sources }: EditorTabProp
       )}
 
       {queuedNotice && <div class="edt-present-hint">{t('editor.create.queued')}</div>}
+
+      {failedJob && (
+        <div class="edt-error">
+          <div role="alert">{t('editor.create.error.requestFailed')}</div>
+          {failedJob.error && (
+            <div class="edt-error__details">{t('editor.create.error.details', { message: failedJob.error })}</div>
+          )}
+          <div class="edt-panel__actions">
+            <button type="button" class="edt-btn" onClick={openSettings}>
+              {t('editor.create.openSettings')}
+            </button>
+            <button type="button" class="edt-btn" onClick={() => cancelGenerateJob(failedJob.id)}>
+              {t('editor.create.close')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Rendered outside the `creating` form: generation now runs as a
           background job (lib/generateJobs.ts), so `score` is populated
