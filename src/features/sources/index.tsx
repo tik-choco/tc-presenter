@@ -527,12 +527,13 @@ export default function SourcesTab({ sources, onSourcesChange, onCreateBlankDeck
     })
   }, [sources, query, originFilter])
 
+  const shownSources = filteredSources.slice(0, visibleCount)
   const isFiltering = query.trim() !== '' || originFilter !== 'all'
 
   function handleDeleteShown() {
-    if (filteredSources.length === 0) return
-    if (!window.confirm(t('sources.list.deleteShownConfirm', { count: filteredSources.length }))) return
-    const shownIds = new Set(filteredSources.map((s) => s.id))
+    if (shownSources.length === 0) return
+    if (!window.confirm(t('sources.list.deleteShownConfirm', { count: shownSources.length }))) return
+    const shownIds = new Set(shownSources.map((s) => s.id))
     const next = sources.filter((s) => !shownIds.has(s.id))
     saveSources(next)
     onSourcesChange(next)
@@ -587,7 +588,7 @@ export default function SourcesTab({ sources, onSourcesChange, onCreateBlankDeck
             <button
               type="button"
               class="src-btn src-btn--danger"
-              disabled={filteredSources.length === 0}
+              disabled={shownSources.length === 0}
               onClick={handleDeleteShown}
             >
               {t('sources.list.deleteShown')}
@@ -617,12 +618,12 @@ export default function SourcesTab({ sources, onSourcesChange, onCreateBlankDeck
               )}
             </div>
           </div>
-        ) : filteredSources.length === 0 ? (
+        ) : shownSources.length === 0 ? (
           <div class="src-empty">{t('sources.filter.noMatch')}</div>
         ) : (
           <>
             <div class="src-list">
-              {filteredSources.slice(0, visibleCount).map((source) => (
+              {shownSources.map((source) => (
                 <SourceCard key={source.id} source={source} onDelete={handleDelete} />
               ))}
             </div>
