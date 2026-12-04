@@ -13,6 +13,7 @@ import { safeSetItem } from './safeStorage'
 import type { Deck, DeckSummary } from '../types'
 
 const INDEX_KEY = 'tc-presenter:decks'
+const LAST_ACTIVE_KEY = 'tc-presenter:last-active-deck'
 
 function deckKey(id: string): string {
   return `tc-presenter:deck:${id}`
@@ -76,6 +77,28 @@ export function loadDeck(id: string): Deck | null {
   } catch {
     return null
   }
+}
+
+export function rememberActiveDeck(id: string): void {
+  safeSetItem(LAST_ACTIVE_KEY, id)
+}
+
+export function loadDeckToResume(): Deck | null {
+  const decks = listDecks()
+  let lastActiveId: string | null
+  try {
+    lastActiveId = localStorage.getItem(LAST_ACTIVE_KEY)
+  } catch {
+    return null
+  }
+
+  const lastActive = decks.find(({ id }) => id === lastActiveId)
+  const candidates = lastActive ? [lastActive, ...decks.filter(({ id }) => id !== lastActiveId)] : decks
+  for (const { id } of candidates) {
+    const deck = loadDeck(id)
+    if (deck?.id === id && Array.isArray(deck.slides)) return deck
+  }
+  return null
 }
 
 /** Persists `deck` (full record + index summary), stamping nothing itself —

@@ -413,7 +413,7 @@ function NoteDocPicker({ entries, sources, onIngest }: NoteDocPickerProps) {
   )
 }
 
-export default function SourcesTab({ sources, onSourcesChange, needsModel, onPlaySample, onFocusManualSource }: SourcesTabProps) {
+export default function SourcesTab({ sources, onSourcesChange, needsModel, onContinueEditing, onPlaySample, onFocusManualSource }: SourcesTabProps) {
   useEffect(() => {
     if (!onFocusManualSource) return
     focusManualTitle('instant')
@@ -552,6 +552,13 @@ export default function SourcesTab({ sources, onSourcesChange, needsModel, onPla
               : t('sources.count', { count: sources.length })}
           </span>
         </div>
+        {onContinueEditing && (
+          <div class="src-toolbar">
+            <button type="button" class="src-btn src-btn--primary" onClick={onContinueEditing}>
+              {t('sources.continueEditing')}
+            </button>
+          </div>
+        )}
         {articleError && <div class="src-field-error" role="alert">{t(articleError)}</div>}
         {sources.length > 0 && (
           <div class="src-toolbar">

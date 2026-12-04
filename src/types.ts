@@ -778,6 +778,7 @@ export interface SourcesTabProps {
   sources: SourceMaterial[]
   onSourcesChange: (sources: SourceMaterial[]) => void
   needsModel: boolean
+  onContinueEditing?: () => void
   /** A pending request to focus the manual source form, consumed on arrival. */
   onFocusManualSource?: () => void
   /** Plays the built-in sample deck (no AI setup needed); offered from the empty state. */

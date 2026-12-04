@@ -29,6 +29,7 @@ const zh = {
 
   'sources.empty': '暂无资料。粘贴你自己的文本或 Markdown 并保存，然后进入编辑器即可将其制作成演示文稿。',
   'sources.generationSetup': '你可以立即保存资料。要用这些资料生成演示文稿，请先在设置中配置 AI。',
+  'sources.continueEditing': '继续编辑',
   'sources.emptyAction': '粘贴文本或 Markdown',
   'sources.count': '共 {count} 份资料',
   'sources.filteredCount': '显示 {shown} / {total} 份资料',

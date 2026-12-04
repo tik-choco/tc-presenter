@@ -9,7 +9,7 @@ import { useTheme } from './hooks/useTheme'
 import { getLocale, subscribeLocale, t } from './i18n'
 import GenerateQueueToast from './components/GenerateQueueToast'
 import { Onboarding } from './components/Onboarding'
-import { loadDeck } from './lib/kv'
+import { loadDeck, loadDeckToResume, rememberActiveDeck } from './lib/kv'
 import { markOnboardingDone, shouldShowOnboarding, subscribeOnboardingRequests } from './lib/onboarding'
 import type {
   Deck,
@@ -99,13 +99,27 @@ export function App() {
     return () => window.removeEventListener('tc-presenter:navigate', handleNavigate)
   }, [])
 
+  function activateDeck(next: Deck) {
+    if (next.id !== deck?.id) rememberActiveDeck(next.id)
+    setDeck(next)
+  }
+
+  function continueEditing() {
+    const saved = loadDeckToResume()
+    if (saved) {
+      activateDeck(saved)
+      setCreating(false)
+      setTab('editor')
+    }
+  }
+
   // Opens a just-generated deck from the queue toast: loads it from
   // lib/kv.ts (falling back to a no-op if it's since been deleted) and
   // switches to the Editor tab.
   function handleOpenGeneratedDeck(deckId: string) {
     const loaded = loadDeck(deckId)
     if (loaded) {
-      setDeck(loaded)
+      activateDeck(loaded)
       setTab('editor')
     }
   }
@@ -166,12 +180,13 @@ export function App() {
               onSourcesChange={setSources}
               needsModel={needsGenerationModel(config, aiSettings.tasks.orchestrator?.ref, aiSettings.tasks.worker?.ref)}
               onPlaySample={playSample}
+              onContinueEditing={loadDeckToResume() ? continueEditing : undefined}
               onFocusManualSource={focusManualSource ? () => setFocusManualSource(false) : undefined}
             />
           )}
           {tab === 'editor' && (
             <EditorTab
-              deck={deck} onDeckChange={setDeck} sources={sources}
+              deck={deck} onDeckChange={activateDeck} sources={sources}
               creating={creating} setCreating={setCreating}
               selectedIds={selectedIds} setSelectedIds={setSelectedIds}
               onPlaySample={playSample}
