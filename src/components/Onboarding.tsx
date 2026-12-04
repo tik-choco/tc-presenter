@@ -3,8 +3,9 @@
 // point counts as "done" — the caller (lib/onboarding.ts's markOnboardingDone)
 // owns that flag via `onClose`, not this component.
 import { useState } from 'preact/hooks'
+import { MistaiError } from '@tik-choco/mistai'
 import { Sparkles, Cpu, Check, X, ArrowLeft, ArrowRight, Plug, FileText, WandSparkles, Presentation, Settings } from 'lucide-preact'
-import { t } from '../i18n'
+import { t, type TranslationKey } from '../i18n'
 import {
   emptyLlmConfig,
   createProvider,
@@ -27,7 +28,23 @@ interface LlmDraft {
   model: string
 }
 
-type TestState = { phase: 'idle' } | { phase: 'busy' } | { phase: 'ok' } | { phase: 'error'; message: string }
+type TestState = { phase: 'idle' } | { phase: 'busy' } | { phase: 'ok' } | { phase: 'error'; hint: TranslationKey }
+
+function connectionErrorHint(error: unknown): TranslationKey {
+  if (error instanceof Error && error.name === 'TimeoutError') return 'onboarding.llm.testTimeout'
+  if (error instanceof TypeError) return 'onboarding.llm.testNetwork'
+  if (error instanceof MistaiError) {
+    const status = error.details?.status
+    if (error.code === 'UPSTREAM_REQUEST_FAILED') return 'onboarding.llm.testNetwork'
+    if (status === 401 || status === 403) return 'onboarding.llm.testAuth'
+    if (status === 408 || status === 504) return 'onboarding.llm.testTimeout'
+    if (error.code === 'UPSTREAM_HTTP_ERROR' && /model_not_found|\bmodel\b[^\n]*(?:\bnot found\b|\bdoes not exist\b)|\bunknown model\b/i.test(error.message)) {
+      return 'onboarding.llm.testModel'
+    }
+    if (status === 404 || error.code === 'UPSTREAM_BAD_RESPONSE') return 'onboarding.llm.testEndpoint'
+  }
+  return 'onboarding.llm.testError'
+}
 
 function inputValue(event: Event): string {
   return (event.target as HTMLInputElement).value
@@ -88,7 +105,7 @@ export function Onboarding(props: { onClose: () => void; onPlaySample: () => voi
       )
       setTestState({ phase: 'ok' })
     } catch (error) {
-      setTestState({ phase: 'error', message: error instanceof Error ? error.message : String(error) })
+      setTestState({ phase: 'error', hint: connectionErrorHint(error) })
     }
   }
 
@@ -175,7 +192,15 @@ export function Onboarding(props: { onClose: () => void; onPlaySample: () => voi
                 </span>
               )}
             </div>
-            {testState.phase === 'error' && <p class="ob-error">{t('onboarding.llm.testError', { message: testState.message })}</p>}
+            {testState.phase === 'error' && (
+              <>
+                <p class="ob-error" role="alert">{t(testState.hint)}</p>
+                <button class="ob-btn" type="button" onClick={props.onPlaySample}>
+                  <Presentation size={16} />
+                  {t('common.trySample')}
+                </button>
+              </>
+            )}
           </div>
         )}
 

@@ -63,5 +63,11 @@ export async function requestChatCompletion(messages: MultimodalChatMessage[], o
 // Onboarding tests its unsaved HTTP draft without resolving a stored task.
 export async function requestApiChatCompletionStreaming(target: ResolvedLlmTargetV1, messages: ChatMessage[], model: string | undefined, onDelta: (delta: string) => void): Promise<string> {
   const signal = withDefaultTimeout(undefined, DEFAULT_LLM_TIMEOUT_MS)
-  return streamChatCompletion({ ...target, model: model ?? target.model, reasoningEffort: taskSettings('default').reasoningEffort }, messages, onDelta, (input, init) => fetch(input, { ...init, signal }))
+  try {
+    return await streamChatCompletion({ ...target, model: model ?? target.model, reasoningEffort: taskSettings('default').reasoningEffort }, messages, onDelta, (input, init) => fetch(input, { ...init, signal }))
+  } catch (error) {
+    // The client wraps fetch failures, including the timeout's abort reason.
+    signal.throwIfAborted()
+    throw error
+  }
 }
