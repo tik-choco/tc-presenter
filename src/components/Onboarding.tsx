@@ -2,7 +2,7 @@
 // connection -> feature tour. Every step is skippable and closing at any
 // point counts as "done" — the caller (lib/onboarding.ts's markOnboardingDone)
 // owns that flag via `onClose`, not this component.
-import { useState } from 'preact/hooks'
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { MistaiError } from '@tik-choco/mistai'
 import { Sparkles, Cpu, Check, X, ArrowLeft, ArrowRight, Plug, FileText, WandSparkles, Presentation, Settings } from 'lucide-preact'
 import { t, type TranslationKey } from '../i18n'
@@ -52,6 +52,23 @@ function inputValue(event: Event): string {
 
 export function Onboarding(props: { onClose: () => void; onPlaySample: () => void }) {
   const [step, setStep] = useState(0)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const opener = document.activeElement
+    dialog.showModal()
+    return () => {
+      dialog.close()
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true })
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    dialogRef.current?.querySelector<HTMLElement>('.ob-title')?.focus()
+  }, [step])
 
   // LLM draft starts from the shared config's current default model so
   // re-running the wizard shows (and edits) the real current connection
@@ -115,8 +132,32 @@ export function Onboarding(props: { onClose: () => void; onPlaySample: () => voi
   }
 
   return (
-    <div class="ob-overlay">
-      <div class="ob-card" role="dialog" aria-modal="true" aria-label={t('onboarding.welcome.title')}>
+    <dialog
+      class="ob-overlay"
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault()
+        props.onClose()
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Tab') return
+        const dialog = event.currentTarget
+        const controls = dialog.querySelectorAll<HTMLElement>('button:enabled, input:enabled')
+        const first = controls[0]
+        const last = controls[controls.length - 1]
+        const active = document.activeElement
+        const boundary = event.shiftKey ? first : last
+        if (active === boundary || !Array.from(controls).some(control => control === active)) {
+          event.preventDefault()
+          const next = event.shiftKey ? last : first
+          next?.focus()
+        }
+      }}
+    >
+      <div class="ob-card">
         <button class="ob-close" type="button" onClick={props.onClose} title={t('common.close')} aria-label={t('common.close')}>
           <X size={18} />
         </button>
@@ -126,7 +167,7 @@ export function Onboarding(props: { onClose: () => void; onPlaySample: () => voi
             <div class="ob-hero">
               <Sparkles size={36} />
             </div>
-            <h2 class="ob-title">{t('onboarding.welcome.title')}</h2>
+            <h2 class="ob-title" id={titleId} tabIndex={-1}>{t('onboarding.welcome.title')}</h2>
             <p class="ob-text">{t('onboarding.welcome.body1')}</p>
             <p class="ob-text">{t('onboarding.welcome.body2')}</p>
             <button class="ob-btn" type="button" onClick={props.onPlaySample}>
@@ -140,7 +181,7 @@ export function Onboarding(props: { onClose: () => void; onPlaySample: () => voi
           <div class="ob-body">
             <div class="ob-step-head">
               <Cpu size={22} />
-              <h2 class="ob-title">{t('onboarding.llm.title')}</h2>
+              <h2 class="ob-title" id={titleId} tabIndex={-1}>{t('onboarding.llm.title')}</h2>
             </div>
             <p class="ob-text">{t('onboarding.llm.body')}</p>
 
@@ -208,7 +249,7 @@ export function Onboarding(props: { onClose: () => void; onPlaySample: () => voi
           <div class="ob-body">
             <div class="ob-step-head">
               <Check size={22} />
-              <h2 class="ob-title">{t('onboarding.features.title')}</h2>
+              <h2 class="ob-title" id={titleId} tabIndex={-1}>{t('onboarding.features.title')}</h2>
             </div>
             <p class="ob-text">{t('onboarding.features.body')}</p>
             <ul class="ob-feature-list">
@@ -267,6 +308,6 @@ export function Onboarding(props: { onClose: () => void; onPlaySample: () => voi
           </div>
         </footer>
       </div>
-    </div>
+    </dialog>
   )
 }

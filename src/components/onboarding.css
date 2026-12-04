@@ -1,6 +1,14 @@
 /* First-run onboarding wizard (components/Onboarding.tsx) — a modal overlay
    above the app shell. Built only on src/styles/tokens.css custom properties
-   so it tracks light/dark automatically via :root[data-theme='dark']. Ported
+   so it tracks light/dark automatically via .ob-overlay:not([open]) {
+  display: none;
+}
+
+.ob-overlay::backdrop {
+  background: transparent;
+}
+
+:root[data-theme='dark']. Ported
    from tc-town's src/styles/onboarding.css, retokenized for tc-presenter
    (--accent -> --primary, --overlay -> literal rgba(), etc).
    ============================================================ */
@@ -8,6 +16,13 @@
 .ob-overlay {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: inherit;
   background: rgba(20, 14, 17, 0.55);
   display: flex;
   align-items: center;
