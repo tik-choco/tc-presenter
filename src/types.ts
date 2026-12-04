@@ -791,7 +791,7 @@ export interface EditorTabProps {
   selectedIds: Set<string>
   setSelectedIds: (ids: Set<string>) => void
   deck: Deck | null
-  onDeckChange: (deck: Deck) => void
+  onDeckChange: (deck: Deck | null) => void
   sources: SourceMaterial[]
   /** Plays the built-in sample deck (no AI setup needed); offered from the empty state. */
   onPlaySample?: () => void

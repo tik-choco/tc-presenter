@@ -99,8 +99,8 @@ export function App() {
     return () => window.removeEventListener('tc-presenter:navigate', handleNavigate)
   }, [])
 
-  function activateDeck(next: Deck) {
-    if (next.id !== deck?.id) rememberActiveDeck(next.id)
+  function activateDeck(next: Deck | null) {
+    if (next && next.id !== deck?.id) rememberActiveDeck(next.id)
     setDeck(next)
   }
 

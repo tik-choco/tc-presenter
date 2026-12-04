@@ -822,6 +822,10 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
 
   function handleDeleteDeck(id: string) {
     deleteDeck(id)
+    if (deck?.id === id) {
+      onDeckChange(null)
+      setScore(null)
+    }
     refreshDecks()
   }
 
