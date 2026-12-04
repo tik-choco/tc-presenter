@@ -36,7 +36,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { FileDown, FileText, Film, ImagePlus, Trash2 } from 'lucide-preact'
 import './editor.css'
-import { t } from '../../i18n'
+import { getLocale, t } from '../../i18n'
 import { deleteDeck, listDecks, loadDeck, saveDeck } from '../../lib/kv'
 import { emptyLlmConfig, loadLlmConfig, needsGenerationModel, subscribeLlmConfig, type SharedLlmConfigV1 } from '../../lib/llmConfig'
 import {
@@ -98,6 +98,20 @@ function newId(): string {
     // fall through
   }
   return `slide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+function createBlankSlide(index: number): Slide {
+  return {
+    id: newId(),
+    index,
+    type: 'content',
+    layout: 'single_column',
+    title: { text: '' },
+    body: { bullets: [], paragraphs: [] },
+    visual: { kind: 'none', elements: [] },
+    speakerNotes: '',
+    buildStage: { isBuildSlide: false, groupId: null, stageIndex: null },
+  }
 }
 
 function formatDate(iso: string): string {
@@ -757,6 +771,25 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
     return stamped
   }
 
+  function handleCreateBlankDeck() {
+    const slide = createBlankSlide(1)
+    const now = new Date().toISOString()
+    commitDeck({
+      id: newId(),
+      title: t('editor.decks.untitled'),
+      lang: getLocale(),
+      theme: DECK_THEME_PRESETS[0].theme,
+      slides: [slide],
+      createdAt: now,
+      updatedAt: now,
+    })
+    setSelectedSlideId(slide.id)
+    setScore(null)
+    setPresentHint(false)
+    setCreating(false)
+    setMode('edit')
+  }
+
   function toggleSource(id: string) {
     const next = new Set(selectedIds)
     if (next.has(id)) next.delete(id)
@@ -872,17 +905,7 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
 
   function addSlide() {
     if (!deck) return
-    const slide: Slide = {
-      id: newId(),
-      index: deck.slides.length + 1,
-      type: 'content',
-      layout: 'single_column',
-      title: { text: '' },
-      body: { bullets: [], paragraphs: [] },
-      visual: { kind: 'none', elements: [] },
-      speakerNotes: '',
-      buildStage: { isBuildSlide: false, groupId: null, stageIndex: null },
-    }
+    const slide = createBlankSlide(deck.slides.length + 1)
     commitDeck({ ...deck, slides: [...deck.slides, slide] })
     setSelectedSlideId(slide.id)
   }
@@ -961,15 +984,18 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
                 {t('editor.decks.title')}
               </button>
             )}
+            <button type="button" class="edt-btn edt-btn--primary" onClick={handleCreateBlankDeck}>
+              {t('editor.decks.createBlank')}
+            </button>
             <button
               type="button"
-              class="edt-btn edt-btn--primary"
+              class="edt-btn"
               onClick={() => {
                 setCreating(!creating)
                 setMode('library')
               }}
             >
-              {t('editor.decks.newButton')}
+              {t('editor.decks.generate')}
             </button>
           </div>
         </div>
@@ -978,8 +1004,8 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
 
         {decks.length === 0 ? (
           <div class="edt-empty">
-            <p>{t(sources.length === 0 ? 'editor.decks.emptyNoSources' : 'editor.decks.empty')}</p>
-            {sources.length === 0 ? (
+            <p>{t('editor.decks.empty')}</p>
+            {sources.length === 0 && (
               <>
                 <button type="button" class="edt-btn edt-btn--primary edt-empty__action" onClick={goToSources}>
                   {t('editor.goToSources')}
@@ -990,19 +1016,6 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
                   </button>
                 )}
               </>
-            ) : (
-              !creating && (
-                <button
-                  type="button"
-                  class="edt-btn edt-btn--primary edt-empty__action"
-                  onClick={() => {
-                    setCreating(true)
-                    setMode('library')
-                  }}
-                >
-                  {t('editor.decks.emptyGenerate')}
-                </button>
-              )
             )}
           </div>
         ) : (

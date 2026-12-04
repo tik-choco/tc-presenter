@@ -94,11 +94,11 @@ const en = {
 
   // ---- Editor tab (Wave2 C) -------------------------------------------
   'editor.decks.title': 'Your decks',
-  'editor.decks.empty': 'No decks yet — generate one from your sources.',
-  'editor.decks.emptyNoSources': 'No decks yet. Add a source first, then generate a deck from it.',
-  'editor.decks.emptyGenerate': 'Generate a deck',
+  'editor.decks.empty': 'No decks yet.',
+  'editor.decks.generate': 'Generate a deck',
   'editor.goToSources': 'Go to Sources',
-  'editor.decks.newButton': 'New deck',
+  'editor.decks.createBlank': 'Create a blank deck',
+  'editor.decks.untitled': 'Untitled deck',
   'editor.decks.load': 'Open',
   'editor.decks.delete': 'Delete',
   'editor.decks.slidesCount': '{count} slide(s)',

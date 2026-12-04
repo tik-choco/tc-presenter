@@ -7,7 +7,7 @@ TC Presenter generates and auto-narrates slide decks from your own source materi
 Four tabs:
 
 - **Sources** — collect the material a deck will be generated from: paste text/Markdown/URL+body manually, or receive articles shared from `tc-news`.
-- **Editor** — generate a new deck from selected sources (outline → slides → evaluate → refine loop), then hand-edit slides, bullets, speaker notes, and layout.
+- **Editor** — generate a new deck from selected sources (outline → slides → evaluate → refine loop), then hand-edit slides, bullets, speaker notes, and layout. Choose **Create a blank deck** in the Editor to start with one empty slide. Your slides and speaker notes save locally as you edit, and you can present without setting up a model.
 - **Present** — auto-play the deck: TTS reads each slide's speaker notes and auto-advances, with browser speech by default and an estimated-duration fallback when speech is unavailable.
 - **Settings** — manage shared HTTP and room connections, task model references and reasoning effort, per-room sharing, TTS, and UI language.
 

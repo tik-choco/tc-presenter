@@ -92,11 +92,11 @@ const ja = {
 
   // ---- エディタタブ -----------------------------------------------------
   'editor.decks.title': '保存済みデッキ',
-  'editor.decks.empty': 'まだデッキがありません — ソースから生成してください。',
-  'editor.decks.emptyNoSources': 'まだデッキがありません。先にソースを追加してから、デッキを生成してください。',
-  'editor.decks.emptyGenerate': 'デッキを生成',
+  'editor.decks.empty': 'まだデッキがありません。',
+  'editor.decks.generate': 'デッキを生成',
   'editor.goToSources': 'ソースへ移動',
-  'editor.decks.newButton': '新規デッキ',
+  'editor.decks.createBlank': '空のデッキを作成',
+  'editor.decks.untitled': '無題のデッキ',
   'editor.decks.load': '開く',
   'editor.decks.delete': '削除',
   'editor.decks.slidesCount': '{count} 枚',
