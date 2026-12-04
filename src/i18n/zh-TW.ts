@@ -68,7 +68,7 @@ const zhTW = {
   'sources.addManual.saved': '已儲存「{title}」。前往編輯器即可用它製作簡報。',
   'sources.addManual.continueToEditor': '前往編輯器',
   'sources.tcNews.sectionTitle': 'tc-news 整合',
-  'sources.tcNews.hint': '正在監聽共享的「note-article」頻道。開啟 tc-news 並將文章分享到 tc-chat，文章就會自動出現在這裡。',
+  'sources.tcNews.hint': '你在 tc-news 中分享的文章也會自動顯示在這裡。',
   'sources.tcNews.error.loadFailed': '無法載入分享的文章。請重新分享文章，或在此處貼上正文。',
   'sources.tcNews.error.incomplete': '分享的文章缺少標題或正文。請重新分享文章，或在此處貼上正文。',
   'sources.globalFeed.title': '全域 P2P 文章訂閱（實驗功能）',

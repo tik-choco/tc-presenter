@@ -68,7 +68,7 @@ const zh = {
   'sources.addManual.saved': '已保存“{title}”。进入编辑器即可用它制作演示文稿。',
   'sources.addManual.continueToEditor': '进入编辑器',
   'sources.tcNews.sectionTitle': 'tc-news 集成',
-  'sources.tcNews.hint': '正在监听共享的“note-article”频道。打开 tc-news 并将文章分享到 tc-chat，文章就会自动出现在这里。',
+  'sources.tcNews.hint': '你在 tc-news 中分享的文章也会自动显示在这里。',
   'sources.tcNews.error.loadFailed': '无法加载分享的文章。请重新分享文章，或在此处粘贴正文。',
   'sources.tcNews.error.incomplete': '分享的文章缺少标题或正文。请重新分享文章，或在此处粘贴正文。',
   'sources.globalFeed.title': '全局 P2P 文章订阅（实验功能）',

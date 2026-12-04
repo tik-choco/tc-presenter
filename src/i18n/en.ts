@@ -71,7 +71,7 @@ const en = {
   'sources.addManual.saved': 'Saved “{title}”. Continue to the Editor to make a deck from it.',
   'sources.addManual.continueToEditor': 'Continue to Editor',
   'sources.tcNews.sectionTitle': 'tc-news integration',
-  'sources.tcNews.hint': 'Listening for articles published to the shared "note-article" channel. Open tc-news and share an article to tc-chat to see it appear here automatically.',
+  'sources.tcNews.hint': 'Articles you share from tc-news will also appear here automatically.',
   'sources.tcNews.error.loadFailed': 'The shared article could not be loaded. Share it again or paste the article text here.',
   'sources.tcNews.error.incomplete': 'The shared article is missing a title or body. Share it again or paste the article text here.',
   'sources.globalFeed.title': 'Global P2P article feed (experimental)',

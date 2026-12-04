@@ -69,7 +69,7 @@ const ja = {
   'sources.addManual.saved': '「{title}」を保存しました。エディタに進むと、このソースからスライドを作成できます。',
   'sources.addManual.continueToEditor': 'エディタに進む',
   'sources.tcNews.sectionTitle': 'tc-news 連携',
-  'sources.tcNews.hint': '共有バスの「note-article」チャンネルを購読中です。tc-news で記事を tc-chat へ共有すると自動的にここに表示されます。',
+  'sources.tcNews.hint': 'tc-news で共有した記事も、ここに自動で表示されます。',
   'sources.tcNews.error.loadFailed': '共有された記事を読み込めませんでした。記事を共有し直すか、ここに本文を貼り付けてください。',
   'sources.tcNews.error.incomplete': '共有された記事にタイトルまたは本文がありません。記事を共有し直すか、ここに本文を貼り付けてください。',
   'sources.globalFeed.title': 'グローバル P2P 記事フィード(実験的)',
