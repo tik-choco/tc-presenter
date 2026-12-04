@@ -34,6 +34,21 @@
           document.documentElement.dataset.theme = 'light'
         }
       })()
+      // Set <html lang> to the UI language before first paint (mirrors src/i18n/index.ts,
+      // which keeps it in sync afterwards) so assistive tech never sees a stale "en".
+      ;(function () {
+        var locale
+        try {
+          locale = localStorage.getItem('tc-presenter-locale')
+        } catch (e) {}
+        if (locale !== 'en' && locale !== 'ja' && locale !== 'zh-CN' && locale !== 'zh-TW') {
+          var parts = (navigator.language || '').toLowerCase().split('-')
+          locale = parts[0] === 'ja' ? 'ja'
+            : parts[0] === 'zh' ? (/^(hant|tw|hk|mo)$/.test(parts[1] || '') ? 'zh-TW' : 'zh-CN')
+            : 'en'
+        }
+        document.documentElement.lang = locale
+      })()
     </script>
   </head>
   <body>
