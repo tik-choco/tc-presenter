@@ -617,7 +617,7 @@ function SlideDetailCard({
 
 export default function EditorTab({ deck, onDeckChange, sources, creating, setCreating, selectedIds, setSelectedIds }: EditorTabProps) {
   const [decks, setDecks] = useState<DeckSummary[]>(() => listDecks())
-  const [mode, setMode] = useState<'library' | 'edit'>(deck ? 'edit' : 'library')
+  const [mode, setMode] = useState<'library' | 'edit'>(deck && !creating ? 'edit' : 'library')
   const [language, setLanguage] = useState('en')
   const [slideCountMode, setSlideCountMode] = useState<'auto' | 'cap'>('auto')
   const [maxSlides, setMaxSlides] = useState('12')

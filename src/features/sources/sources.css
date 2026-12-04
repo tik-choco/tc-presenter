@@ -405,3 +405,26 @@
 .src-notedoc-item .src-field-error {
   flex-basis: 100%;
 }
+
+.src-panel__hint--after {
+  margin: 12px 0 0;
+}
+
+.src-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-m);
+}
+
+.src-saved__text {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
+}

@@ -78,10 +78,19 @@ export function App() {
   // handlePresent for the dispatch side.
   useEffect(() => {
     function handleNavigate(event: Event) {
-      const detail = (event as CustomEvent<{ tab?: string; autoStart?: boolean }>).detail
+      const detail = (event as CustomEvent<{ tab?: string; autoStart?: boolean; selectSourceIds?: unknown }>).detail
       if (detail && isTabId(detail.tab)) {
         setTab(detail.tab)
         if (detail.autoStart) setPresentAutoStartToken((n) => n + 1)
+        // Sources' "Continue to Editor" hands over the just-saved source:
+        // pre-select it and open the new-deck form so it's ready to generate.
+        if (detail.tab === 'editor' && Array.isArray(detail.selectSourceIds)) {
+          const ids = detail.selectSourceIds.filter((id): id is string => typeof id === 'string')
+          if (ids.length > 0) {
+            setSelectedIds(new Set(ids))
+            setCreating(true)
+          }
+        }
       }
     }
     window.addEventListener('tc-presenter:navigate', handleNavigate)

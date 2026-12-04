@@ -27,8 +27,8 @@ const ja = {
   'errors.voiceListFailed': 'ボイス一覧の取得に失敗しました。',
 
   // ---- ソースタブ -----------------------------------------------------
-  'sources.empty': 'まだソースがありません。下から手動で追加するか、tc-news から「note-article」チャンネルへ記事を共有してください。',
-  'sources.emptyAction': 'ソースを追加',
+  'sources.empty': 'まだソースがありません。手持ちのテキストや Markdown を貼り付けて保存し、エディタに進むとスライドを作成できます。',
+  'sources.emptyAction': 'テキストや Markdown を貼り付け',
   'sources.count': '{count} 件のソース',
   'sources.filteredCount': '{shown} / {total} 件のソース',
   'sources.filter.searchPlaceholder': 'タイトル・本文で検索…',
@@ -66,6 +66,8 @@ const ja = {
   'sources.addManual.error.missingBody': '本文が空です。資料の本文を貼り付けるか入力してください。',
   'sources.addManual.error.missingUrl': 'URL が空です。資料へのリンクを貼り付けてください。',
   'sources.addManual.error.invalidUrl': 'URL の形式が正しくありません。https://example.com/article のような完全なリンクを貼り付けてください。',
+  'sources.addManual.saved': '「{title}」を保存しました。エディタに進むと、このソースからスライドを作成できます。',
+  'sources.addManual.continueToEditor': 'エディタに進む',
   'sources.tcNews.sectionTitle': 'tc-news 連携',
   'sources.tcNews.hint': '共有バスの「note-article」チャンネルを購読中です。tc-news で記事を tc-chat へ共有すると自動的にここに表示されます。',
   'sources.tcNews.error.loadFailed': '共有された記事を読み込めませんでした。記事を共有し直すか、ここに本文を貼り付けてください。',

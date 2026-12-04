@@ -29,8 +29,8 @@ const en = {
   'errors.voiceListFailed': 'Could not fetch the voice list.',
 
   // ---- Sources tab (Wave2 C) -----------------------------------------
-  'sources.empty': 'No sources yet. Add one manually below, or publish an article to tc-news’s "note-article" channel.',
-  'sources.emptyAction': 'Add a source',
+  'sources.empty': 'No sources yet. Paste your own text or Markdown and save it, then continue to the Editor to turn it into a deck.',
+  'sources.emptyAction': 'Paste text or Markdown',
   'sources.count': '{count} source(s)',
   'sources.filteredCount': '{shown} / {total} source(s)',
   'sources.filter.searchPlaceholder': 'Search by title or content…',
@@ -68,6 +68,8 @@ const en = {
   'sources.addManual.error.missingBody': 'The body is empty. Paste or enter the source text.',
   'sources.addManual.error.missingUrl': 'The URL is empty. Paste the link to the source.',
   'sources.addManual.error.invalidUrl': 'The URL is invalid. Paste a complete link, such as https://example.com/article.',
+  'sources.addManual.saved': 'Saved “{title}”. Continue to the Editor to make a deck from it.',
+  'sources.addManual.continueToEditor': 'Continue to Editor',
   'sources.tcNews.sectionTitle': 'tc-news integration',
   'sources.tcNews.hint': 'Listening for articles published to the shared "note-article" channel. Open tc-news and share an article to tc-chat to see it appear here automatically.',
   'sources.tcNews.error.loadFailed': 'The shared article could not be loaded. Share it again or paste the article text here.',

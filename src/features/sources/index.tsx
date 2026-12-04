@@ -62,6 +62,14 @@ function formatDate(iso: string): string {
 
 type ManualMode = 'text' | 'url' | 'markdown'
 
+/** Opens the Editor's new-deck form with the given source pre-selected, via
+ * app.tsx's decoupled `tc-presenter:navigate` event. */
+function continueToEditor(sourceId: string) {
+  window.dispatchEvent(
+    new CustomEvent('tc-presenter:navigate', { detail: { tab: 'editor', selectSourceIds: [sourceId] } }),
+  )
+}
+
 interface SourceCardProps {
   source: SourceMaterial
   onDelete: (id: string) => void
@@ -112,6 +120,9 @@ function ManualAddForm({ onAdd }: ManualAddFormProps) {
   const [url, setUrl] = useState('')
   const [body, setBody] = useState('')
   const [error, setError] = useState<TranslationKey | null>(null)
+  // The source most recently saved from this form, so the user can carry it
+  // straight into the Editor (pre-selected) instead of hunting for the tab.
+  const [saved, setSaved] = useState<SourceMaterial | null>(null)
 
   const bodyPlaceholder =
     mode === 'url'
@@ -151,6 +162,7 @@ function ManualAddForm({ onAdd }: ManualAddFormProps) {
     if (mode === 'url' && url.trim()) material.sourceUrl = url.trim()
 
     onAdd(material)
+    setSaved(material)
     setTitle('')
     setUrl('')
     setBody('')
@@ -218,6 +230,15 @@ function ManualAddForm({ onAdd }: ManualAddFormProps) {
       <button type="submit" class="src-btn src-btn--primary">
         {t('sources.addManual.submit')}
       </button>
+
+      {saved && (
+        <div class="src-saved" role="status">
+          <p class="src-saved__text">{t('sources.addManual.saved', { title: saved.title })}</p>
+          <button type="button" class="src-btn src-btn--primary" onClick={() => continueToEditor(saved.id)}>
+            {t('sources.addManual.continueToEditor')}
+          </button>
+        </div>
+      )}
     </form>
   )
 }
@@ -519,7 +540,6 @@ export default function SourcesTab({ sources, onSourcesChange }: SourcesTabProps
               : t('sources.count', { count: sources.length })}
           </span>
         </div>
-        <p class="src-panel__hint">{t('sources.tcNews.hint')}</p>
         {articleError && <div class="src-field-error" role="alert">{t(articleError)}</div>}
         {sources.length > 0 && (
           <div class="src-toolbar">
@@ -591,10 +611,11 @@ export default function SourcesTab({ sources, onSourcesChange }: SourcesTabProps
             )}
           </>
         )}
+        <p class="src-panel__hint src-panel__hint--after">{t('sources.tcNews.hint')}</p>
       </div>
 
-      <NoteDocPicker entries={noteDocEntries} sources={sources} onIngest={ingestMaterial} />
       <ManualAddForm onAdd={handleAdd} />
+      <NoteDocPicker entries={noteDocEntries} sources={sources} onIngest={ingestMaterial} />
       <GlobalArticlesOptIn onIngest={ingestMaterial} />
     </div>
   )
