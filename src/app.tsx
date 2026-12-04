@@ -62,6 +62,9 @@ export function App() {
   // PresentTab uses this as a one-shot token so only that explicit request
   // starts playback immediately, not every visit to the tab.
   const [presentAutoStartToken, setPresentAutoStartToken] = useState(0)
+  // Same one-shot idea for the queue toast's Open: an already-mounted
+  // EditorTab has to be told to leave its library view.
+  const [editorOpenToken, setEditorOpenToken] = useState(0)
 
   // First-run wizard: shown once on a fresh install, and re-openable from the
   // settings screen. Closing it (any path) marks onboarding done.
@@ -131,6 +134,8 @@ export function App() {
     const loaded = loadDeck(deckId)
     if (loaded) {
       activateDeck(loaded)
+      setCreating(false)
+      setEditorOpenToken((n) => n + 1)
       setTab('editor')
     }
   }
@@ -200,6 +205,7 @@ export function App() {
               creating={creating} setCreating={setCreating}
               selectedIds={selectedIds} setSelectedIds={setSelectedIds}
               onPlaySample={playSample}
+              openToken={editorOpenToken}
             />
           )}
           {tab === 'present' && <PresentTab deck={deck} autoStartToken={presentAutoStartToken} />}

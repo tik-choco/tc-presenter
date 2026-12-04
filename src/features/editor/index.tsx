@@ -21,7 +21,7 @@ import '@tik-choco/mistai/ui.css'
 // and persisting the result (saveDeck/theme/score); this feature only
 // enqueues a job and reacts to `subscribeGenerateJobs` once one completes.
 // Progress display is a global toast owned by app.tsx, not this file.
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { FileDown, FileText, Film, ImagePlus, Trash2 } from 'lucide-preact'
 import './editor.css'
@@ -596,7 +596,7 @@ function SlideDetailCard({
 
 // ---------------------------------------------------------------------------
 
-export default function EditorTab({ deck, onDeckChange, sources, creating, setCreating, selectedIds, setSelectedIds, onPlaySample }: EditorTabProps) {
+export default function EditorTab({ deck, onDeckChange, sources, creating, setCreating, selectedIds, setSelectedIds, onPlaySample, openToken }: EditorTabProps) {
   const [decks, setDecks] = useState<DeckSummary[]>(() => listDecks())
   const [mode, setMode] = useState<'library' | 'edit'>(deck && !creating ? 'edit' : 'library')
   const [language, setLanguage] = useState('en')
@@ -640,6 +640,16 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
   const selected = sources.filter((source) => selectedIds.has(source.id))
   const [queuedNotice, setQueuedNotice] = useState(false)
   const [score, setScore] = useState<DeckScore | null>(null)
+
+  // A fresh mount already picks the right mode above, so only react to a
+  // token that changes afterwards.
+  const seenOpenToken = useRef(openToken)
+  useLayoutEffect(() => {
+    if (openToken === seenOpenToken.current) return
+    seenOpenToken.current = openToken
+    setMode('edit')
+    setScore(null)
+  }, [openToken])
 
   // Master/detail edit-mode selection. Derived (not effect-synced) so a
   // deleted slide or a whole deck switch falls back to the first slide for

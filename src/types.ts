@@ -795,6 +795,9 @@ export interface EditorTabProps {
   sources: SourceMaterial[]
   /** Plays the built-in sample deck (no AI setup needed); offered from the empty state. */
   onPlaySample?: () => void
+  /** Bumped by app.tsx when the queue toast opens a deck; a change while
+   * mounted switches the editor to that deck's slide editing view. */
+  openToken?: number
 }
 
 export interface PresentTabProps {
