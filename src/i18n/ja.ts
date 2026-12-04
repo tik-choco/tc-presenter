@@ -294,9 +294,8 @@ const ja = {
 
   // ---- オンボーディングウィザード(components/Onboarding.tsx, lib/onboarding.ts) ----
   'onboarding.welcome.title': 'TC Presenter へようこそ！',
-  'onboarding.welcome.body1':
-    'TC Presenter は、手元の資料(ソース)から AI がスライドデッキを生成し、LLM と音声合成(TTS)で自動的に発表してくれるアプリです。',
-  'onboarding.welcome.body2': '短いサンプルを再生するか、そのまま設定に進んで自分のデッキを作成できます。',
+  'onboarding.welcome.body1': 'スライドの手動編集やプレゼンはすぐに始められます。',
+  'onboarding.welcome.body2': '資料からスライドを生成するには、AI の接続設定が必要です。',
   'onboarding.welcome.playSample': 'サンプルデッキを再生',
   'onboarding.llm.title': 'LLMの接続設定',
   'onboarding.llm.body': 'OpenAI互換のAPIであれば何でも利用できます(OpenAI 本体、LM Studio、Ollama など)。',
@@ -319,7 +318,8 @@ const ja = {
   'onboarding.features.present': '発表 — TTS ナレーションで自動発表。VRM キャラクターにも対応しています。',
   'onboarding.features.settings': '設定 — LLM / TTS / AI Network / 言語を管理します。',
   'onboarding.features.footer': 'それでは、楽しんでください！',
-  'onboarding.nav.start': 'はじめる',
+  'onboarding.nav.continueWithoutAi': 'AI なしで続ける',
+  'onboarding.nav.setUpAi': 'AI を設定する',
   'onboarding.nav.back': '戻る',
   'onboarding.nav.next': '保存して次へ',
   'onboarding.nav.done': '完了',

@@ -296,9 +296,8 @@ const en = {
 
   // ---- Onboarding wizard (components/Onboarding.tsx, lib/onboarding.ts) ----
   'onboarding.welcome.title': 'Welcome to TC Presenter!',
-  'onboarding.welcome.body1':
-    'TC Presenter turns your sources into AI-generated slide decks, then auto-narrates them with an LLM and text-to-speech.',
-  'onboarding.welcome.body2': 'Play a short sample or continue to set up your own deck.',
+  'onboarding.welcome.body1': 'You can edit and present slides manually right away.',
+  'onboarding.welcome.body2': 'Generating slides from sources requires an AI connection.',
   'onboarding.welcome.playSample': 'Play sample deck',
   'onboarding.llm.title': 'Connect an LLM',
   'onboarding.llm.body': 'Any OpenAI-compatible API works here — OpenAI itself, LM Studio, Ollama, and more.',
@@ -321,7 +320,8 @@ const en = {
   'onboarding.features.present': 'Present — auto-narrated with TTS, with optional VRM presenter characters.',
   'onboarding.features.settings': 'Settings — manage your LLM/TTS providers, AI Network, and language.',
   'onboarding.features.footer': 'Now go make something great!',
-  'onboarding.nav.start': 'Get started',
+  'onboarding.nav.continueWithoutAi': 'Continue without AI',
+  'onboarding.nav.setUpAi': 'Set up AI',
   'onboarding.nav.back': 'Back',
   'onboarding.nav.next': 'Save & continue',
   'onboarding.nav.done': 'Done',

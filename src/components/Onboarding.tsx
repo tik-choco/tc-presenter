@@ -1,7 +1,6 @@
-// First-run wizard shown by app.tsx as a modal overlay: welcome -> LLM
-// connection -> feature tour. Every step is skippable and closing at any
-// point counts as "done" — the caller (lib/onboarding.ts's markOnboardingDone)
-// owns that flag via `onClose`, not this component.
+// First-run wizard shown by app.tsx as a modal overlay. The welcome screen
+// opens either the feature tour directly or the LLM connection form first.
+// Closing at any point counts as "done" via the caller's `onClose`.
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { MistaiError } from '@tik-choco/mistai'
 import { Sparkles, Cpu, Check, X, ArrowLeft, ArrowRight, Plug, FileText, WandSparkles, Presentation, Settings } from 'lucide-preact'
@@ -288,10 +287,15 @@ export function Onboarding(props: { onClose: () => void; onPlaySample: () => voi
               </button>
             )}
             {step === 0 && (
-              <button class="ob-btn ob-btn-accent" type="button" onClick={() => setStep(1)}>
-                {t('onboarding.nav.start')}
-                <ArrowRight size={16} />
-              </button>
+              <>
+                <button class="ob-btn ob-btn-accent" type="button" onClick={() => setStep(2)}>
+                  {t('onboarding.nav.continueWithoutAi')}
+                  <ArrowRight size={16} />
+                </button>
+                <button class="ob-btn" type="button" onClick={() => setStep(1)}>
+                  {t('onboarding.nav.setUpAi')}
+                </button>
+              </>
             )}
             {step === 1 && (
               <button class="ob-btn ob-btn-accent" type="button" onClick={handleLlmNext}>
