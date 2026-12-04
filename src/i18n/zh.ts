@@ -156,7 +156,6 @@ const zh = {
   'editor.deck.moveUp': '上移',
   'editor.deck.moveDown': '下移',
   'editor.deck.present': '演示',
-  'editor.deck.presentHint': '已保存，切换到“演示”页面即可开始。',
   'editor.deck.noDeck': '尚未打开演示文稿。请先生成或打开一份已保存的演示文稿。',
   'editor.deck.preview': '预览',
   'editor.deck.previewUnavailable': '幻灯片预览暂不可用。',

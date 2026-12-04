@@ -156,7 +156,6 @@ const zhTW = {
   'editor.deck.moveUp': '上移',
   'editor.deck.moveDown': '下移',
   'editor.deck.present': '簡報',
-  'editor.deck.presentHint': '已儲存，切換到「簡報」頁面即可開始。',
   'editor.deck.noDeck': '尚未開啟簡報。請先產生或開啟一份已儲存的簡報。',
   'editor.deck.preview': '預覽',
   'editor.deck.previewUnavailable': '投影片預覽暫時無法使用。',

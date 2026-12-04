@@ -158,7 +158,6 @@ const ja = {
   'editor.deck.moveUp': '上へ',
   'editor.deck.moveDown': '下へ',
   'editor.deck.present': '発表',
-  'editor.deck.presentHint': '保存しました — 「発表」タブに切り替えて開始してください。',
   'editor.deck.noDeck': 'デッキが読み込まれていません。上で生成するか、保存済みデッキを開いてください。',
   'editor.deck.preview': 'プレビュー',
   'editor.deck.previewUnavailable': 'スライドプレビューはまだ利用できません — Wave2 B(components/slides)の統合後に有効になります。',

@@ -21,17 +21,6 @@ import '@tik-choco/mistai/ui.css'
 // and persisting the result (saveDeck/theme/score); this feature only
 // enqueues a job and reacts to `subscribeGenerateJobs` once one completes.
 // Progress display is a global toast owned by app.tsx, not this file.
-//
-// "Present" hook: EditorTabProps has no onPresent-style callback (types.ts is
-// authoritative and out of this worker's file ownership), so there is no
-// prop-based way to switch app.tsx's active tab from here. The Present
-// button below persists the deck and dispatches a
-// `window` CustomEvent('tc-presenter:navigate', { detail: { tab: 'present' } })
-// as a decoupled, additive hook — the Wave3 integrator (who owns app.tsx)
-// can wire a `window.addEventListener('tc-presenter:navigate', ...)` in
-// app.tsx to call `setTab('present')`. Until that's wired, the button still
-// saves the deck and shows a "switch to Present" hint so the flow degrades
-// gracefully to one extra manual click.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { FileDown, FileText, Film, ImagePlus, Trash2 } from 'lucide-preact'
@@ -673,7 +662,6 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
   const selected = sources.filter((source) => selectedIds.has(source.id))
   const [queuedNotice, setQueuedNotice] = useState(false)
   const [score, setScore] = useState<DeckScore | null>(null)
-  const [presentHint, setPresentHint] = useState(false)
 
   // Master/detail edit-mode selection. Derived (not effect-synced) so a
   // deleted slide or a whole deck switch falls back to the first slide for
@@ -785,7 +773,6 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
     })
     setSelectedSlideId(slide.id)
     setScore(null)
-    setPresentHint(false)
     setCreating(false)
     setMode('edit')
   }
@@ -938,13 +925,7 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
   function handlePresent() {
     if (!deck) return
     commitDeck(deck)
-    setPresentHint(true)
-    try {
-      window.dispatchEvent(new CustomEvent('tc-presenter:navigate', { detail: { tab: 'present', autoStart: true } }))
-    } catch {
-      // CustomEvent should always be available in a browser context; if not,
-      // the deck is still saved and the user can switch tabs manually.
-    }
+    window.dispatchEvent(new CustomEvent('tc-presenter:navigate', { detail: { tab: 'present', autoStart: true } }))
   }
 
   function handleExportPdf() {
@@ -1288,7 +1269,6 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
               </button>
             </div>
           </div>
-          {presentHint && <div class="edt-present-hint">{t('editor.deck.presentHint')}</div>}
 
           <div class="edt-workspace">
             <div

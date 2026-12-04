@@ -160,7 +160,6 @@ const en = {
   'editor.deck.moveUp': 'Move up',
   'editor.deck.moveDown': 'Move down',
   'editor.deck.present': 'Present',
-  'editor.deck.presentHint': 'Saved — switch to the Present tab to start.',
   'editor.deck.noDeck': 'No deck loaded. Generate one above or open a saved deck.',
   'editor.deck.preview': 'Preview',
   'editor.deck.previewUnavailable': 'Slide preview is not available yet — this lands once Wave2 B (components/slides) is integrated.',
