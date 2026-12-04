@@ -228,7 +228,7 @@ const zh = {
   'present.updatedAt': '更新于 {date}',
   'present.start': '开始演示',
   'present.resume': '继续演示',
-  'present.sampleStartDeck': '创建自己的演示文稿',
+  'present.sampleEditCopy': '编辑副本',
   'present.sampleReturn': '返回上一页',
   'present.exit': '退出',
   'present.play': '播放',

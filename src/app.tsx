@@ -66,7 +66,6 @@ export function App() {
   // First-run wizard: shown once on a fresh install, and re-openable from the
   // settings screen. Closing it (any path) marks onboarding done.
   const [playingSample, setPlayingSample] = useState(false)
-  const [focusManualSource, setFocusManualSource] = useState(false)
   const [showOnboarding, setShowOnboarding] = useState(() => shouldShowOnboarding())
   useEffect(() => subscribeOnboardingRequests(() => setShowOnboarding(true)), [])
 
@@ -105,12 +104,15 @@ export function App() {
     setDeck(next)
   }
 
-  function startBlankDeck() {
-    const next = createBlankDeck()
+  function openNewDeck(next: Deck) {
     saveDeck(next)
     activateDeck(next)
     setCreating(false)
     setTab('editor')
+  }
+
+  function startBlankDeck() {
+    openNewDeck(createBlankDeck())
   }
 
   function continueEditing() {
@@ -143,9 +145,8 @@ export function App() {
       <Suspense fallback={<div class="app-loading">{t('common.loading')}</div>}>
         <SamplePresentation
           onExit={() => setPlayingSample(false)}
-          onStartDeck={() => {
-            setFocusManualSource(true)
-            setTab('sources')
+          onEditCopy={(copy) => {
+            openNewDeck(copy)
             setPlayingSample(false)
           }}
         />
@@ -191,7 +192,6 @@ export function App() {
               needsModel={needsGenerationModel(config, aiSettings.tasks.orchestrator?.ref, aiSettings.tasks.worker?.ref)}
               onPlaySample={playSample}
               onContinueEditing={loadDeckToResume() ? continueEditing : undefined}
-              onFocusManualSource={focusManualSource ? () => setFocusManualSource(false) : undefined}
             />
           )}
           {tab === 'editor' && (

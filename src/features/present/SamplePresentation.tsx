@@ -1,3 +1,4 @@
+import { createBlankDeck } from '../../lib/blankDeck'
 import type { Deck } from '../../types'
 import { DEFAULT_DECK_THEME } from '../generate/theme'
 import { PresentPlayer } from './PresentPlayer'
@@ -41,6 +42,11 @@ const sampleDeck: Deck = {
   ],
 }
 
-export default function SamplePresentation({ onExit, onStartDeck }: { onExit: () => void; onStartDeck: () => void }) {
-  return <PresentPlayer deck={sampleDeck} onExit={onExit} onStartDeck={onStartDeck} browserNarrationOnly />
+export default function SamplePresentation({ onExit, onEditCopy }: { onExit: () => void; onEditCopy: (deck: Deck) => void }) {
+  function editCopy() {
+    const { id, createdAt, updatedAt } = createBlankDeck()
+    onEditCopy({ ...structuredClone(sampleDeck), id, createdAt, updatedAt })
+  }
+
+  return <PresentPlayer deck={sampleDeck} onExit={onExit} onEditCopy={editCopy} browserNarrationOnly />
 }

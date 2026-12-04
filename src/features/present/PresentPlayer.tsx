@@ -153,7 +153,7 @@ async function loadNarration(
 
 const BASE_WIDTH = 1280
 
-export function PresentPlayer({ deck, onExit, onStartDeck, autoPlay = true, browserNarrationOnly = false, modelRef }: PresentPlayerProps) {
+export function PresentPlayer({ deck, onExit, onEditCopy, autoPlay = true, browserNarrationOnly = false, modelRef }: PresentPlayerProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(autoPlay)
   const [isLoading, setIsLoading] = useState(true)
@@ -836,7 +836,7 @@ export function PresentPlayer({ deck, onExit, onStartDeck, autoPlay = true, brow
     handleSpeedChange(next)
   }, [handleSpeedChange])
 
-  const showSampleActions = onStartDeck && currentIndex === deck.slides.length - 1
+  const showSampleActions = onEditCopy && currentIndex === deck.slides.length - 1
   const slide = deck.slides[currentIndex]
   const buildStageTotal = useMemo(() => {
     if (!slide?.buildStage.isBuildSlide || !slide.buildStage.groupId) return undefined
@@ -1133,8 +1133,8 @@ export function PresentPlayer({ deck, onExit, onStartDeck, autoPlay = true, brow
           {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
         </button>
         {showSampleActions && (
-          <button type="button" class="present-controls__btn present-controls__exit present-controls__btn--active" onClick={onStartDeck}>
-            {t('present.sampleStartDeck')}
+          <button type="button" class="present-controls__btn present-controls__exit present-controls__btn--active" onClick={onEditCopy}>
+            {t('present.sampleEditCopy')}
           </button>
         )}
         <button type="button" class="present-controls__btn present-controls__exit" onClick={onExit}>

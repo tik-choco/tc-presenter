@@ -416,13 +416,7 @@ function NoteDocPicker({ entries, sources, onIngest }: NoteDocPickerProps) {
   )
 }
 
-export default function SourcesTab({ sources, onSourcesChange, onCreateBlankDeck, needsModel, onContinueEditing, onPlaySample, onFocusManualSource }: SourcesTabProps) {
-  useEffect(() => {
-    if (!onFocusManualSource) return
-    focusManualTitle('instant')
-    onFocusManualSource()
-  }, [onFocusManualSource])
-
+export default function SourcesTab({ sources, onSourcesChange, onCreateBlankDeck, needsModel, onContinueEditing, onPlaySample }: SourcesTabProps) {
   const sourcesRef = useRef(sources)
   const onChangeRef = useRef(onSourcesChange)
   useEffect(() => {

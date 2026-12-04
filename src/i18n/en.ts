@@ -240,7 +240,7 @@ const en = {
   'present.updatedAt': 'Updated {date}',
   'present.start': 'Start presentation',
   'present.resume': 'Resume presentation',
-  'present.sampleStartDeck': 'Start your own deck',
+  'present.sampleEditCopy': 'Edit a copy',
   'present.sampleReturn': 'Back to previous screen',
   'present.exit': 'Exit',
   'present.play': 'Play',
