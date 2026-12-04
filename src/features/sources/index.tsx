@@ -365,7 +365,10 @@ function NoteDocPicker({ entries, sources, onIngest }: NoteDocPickerProps) {
       </div>
       <p class="src-panel__hint">{t('sources.tcNote.hint')}</p>
       {entries.length === 0 ? (
-        <div class="src-empty">{t('sources.tcNote.empty')}</div>
+        <div class="src-empty">
+          {t('sources.tcNote.empty')}{' '}
+          <a href="../tc-note/">{t('sources.tcNote.open')}</a>
+        </div>
       ) : (
         <>
           <div class="src-field">
@@ -633,7 +636,10 @@ export default function SourcesTab({ sources, onSourcesChange, needsModel, onCon
             )}
           </>
         )}
-        <p class="src-panel__hint src-panel__hint--after">{t('sources.tcNews.hint')}</p>
+        <p class="src-panel__hint src-panel__hint--after">
+          {t('sources.tcNews.hint')}
+          {sources.length === 0 && <> <a href="../tc-news/">{t('sources.tcNews.open')}</a></>}
+        </p>
       </div>
 
       <ManualAddForm onAdd={handleAdd} />
