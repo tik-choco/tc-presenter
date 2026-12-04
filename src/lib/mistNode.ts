@@ -42,8 +42,7 @@ export async function getNode(): Promise<InstanceType<typeof MistNode>> {
     initPromise = (async () => {
       // inviteSalt/inviteCode scope peer discovery to the tik-choco family
       // namespace — without them this node can't find any other app's peers.
-      const { signaling } = mistSignalingConfig()
-      const n = new MistNode(localNodeId(), { signaling: { ...signaling, mode: 'nostr' } })
+      const n = new MistNode(localNodeId(), mistSignalingConfig())
       await n.init()
       n.onEvent((eventType, fromId, payload, roomId) => {
         eventListeners.forEach((l) => l(eventType, fromId, payload, roomId ?? ''))
