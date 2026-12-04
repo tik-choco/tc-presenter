@@ -61,6 +61,10 @@
   margin-top: 12px;
 }
 
+.src-empty__sample {
+  margin-left: 8px;
+}
+
 .src-list {
   display: flex;
   flex-direction: column;

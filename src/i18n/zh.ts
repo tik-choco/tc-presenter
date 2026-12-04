@@ -12,6 +12,7 @@ const zh = {
   'theme.toggle': '切换浅色或深色主题',
 
   'common.loading': '加载中…',
+  'common.trySample': '试看示例演示',
   'common.cancel': '取消',
   'common.save': '保存',
   'common.delete': '删除',

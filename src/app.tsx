@@ -151,12 +151,13 @@ export function App() {
 
       <main class="app-main">
         <Suspense fallback={<div class="app-loading">{t('common.loading')}</div>}>
-          {tab === 'sources' && <SourcesTab sources={sources} onSourcesChange={setSources} />}
+          {tab === 'sources' && <SourcesTab sources={sources} onSourcesChange={setSources} onPlaySample={playSample} />}
           {tab === 'editor' && (
             <EditorTab
               deck={deck} onDeckChange={setDeck} sources={sources}
               creating={creating} setCreating={setCreating}
               selectedIds={selectedIds} setSelectedIds={setSelectedIds}
+              onPlaySample={playSample}
             />
           )}
           {tab === 'present' && <PresentTab deck={deck} autoStartToken={presentAutoStartToken} />}

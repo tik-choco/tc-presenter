@@ -14,6 +14,7 @@ const en = {
   'theme.toggle': 'Toggle light/dark theme',
 
   'common.loading': 'Loading…',
+  'common.trySample': 'Try a sample deck',
   'common.cancel': 'Cancel',
   'common.save': 'Save',
   'common.delete': 'Delete',

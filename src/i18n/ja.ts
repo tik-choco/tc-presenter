@@ -12,6 +12,7 @@ const ja = {
   'theme.toggle': 'ライト/ダークテーマを切り替え',
 
   'common.loading': '読み込み中…',
+  'common.trySample': 'サンプルのスライドを見る',
   'common.cancel': 'キャンセル',
   'common.save': '保存',
   'common.delete': '削除',

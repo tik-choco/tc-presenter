@@ -775,6 +775,8 @@ export interface PresentPlayerProps {
 export interface SourcesTabProps {
   sources: SourceMaterial[]
   onSourcesChange: (sources: SourceMaterial[]) => void
+  /** Plays the built-in sample deck (no AI setup needed); offered from the empty state. */
+  onPlaySample?: () => void
 }
 
 export interface EditorTabProps {
@@ -785,6 +787,8 @@ export interface EditorTabProps {
   deck: Deck | null
   onDeckChange: (deck: Deck) => void
   sources: SourceMaterial[]
+  /** Plays the built-in sample deck (no AI setup needed); offered from the empty state. */
+  onPlaySample?: () => void
 }
 
 export interface PresentTabProps {

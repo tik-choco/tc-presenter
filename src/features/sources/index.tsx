@@ -407,7 +407,7 @@ function NoteDocPicker({ entries, sources, onIngest }: NoteDocPickerProps) {
   )
 }
 
-export default function SourcesTab({ sources, onSourcesChange }: SourcesTabProps) {
+export default function SourcesTab({ sources, onSourcesChange, onPlaySample }: SourcesTabProps) {
   const sourcesRef = useRef(sources)
   const onChangeRef = useRef(onSourcesChange)
   useEffect(() => {
@@ -592,6 +592,11 @@ export default function SourcesTab({ sources, onSourcesChange }: SourcesTabProps
             >
               {t('sources.emptyAction')}
             </button>
+            {onPlaySample && (
+              <button type="button" class="src-btn src-empty__action src-empty__sample" onClick={onPlaySample}>
+                {t('common.trySample')}
+              </button>
+            )}
           </div>
         ) : filteredSources.length === 0 ? (
           <div class="src-empty">{t('sources.filter.noMatch')}</div>

@@ -12,6 +12,7 @@ const zhTW = {
   'theme.toggle': '切換淺色或深色主題',
 
   'common.loading': '載入中…',
+  'common.trySample': '試看範例簡報',
   'common.cancel': '取消',
   'common.save': '儲存',
   'common.delete': '刪除',

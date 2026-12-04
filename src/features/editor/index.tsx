@@ -615,7 +615,7 @@ function SlideDetailCard({
 
 // ---------------------------------------------------------------------------
 
-export default function EditorTab({ deck, onDeckChange, sources, creating, setCreating, selectedIds, setSelectedIds }: EditorTabProps) {
+export default function EditorTab({ deck, onDeckChange, sources, creating, setCreating, selectedIds, setSelectedIds, onPlaySample }: EditorTabProps) {
   const [decks, setDecks] = useState<DeckSummary[]>(() => listDecks())
   const [mode, setMode] = useState<'library' | 'edit'>(deck && !creating ? 'edit' : 'library')
   const [language, setLanguage] = useState('en')
@@ -980,9 +980,16 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
           <div class="edt-empty">
             <p>{t(sources.length === 0 ? 'editor.decks.emptyNoSources' : 'editor.decks.empty')}</p>
             {sources.length === 0 ? (
-              <button type="button" class="edt-btn edt-btn--primary edt-empty__action" onClick={goToSources}>
-                {t('editor.goToSources')}
-              </button>
+              <>
+                <button type="button" class="edt-btn edt-btn--primary edt-empty__action" onClick={goToSources}>
+                  {t('editor.goToSources')}
+                </button>
+                {onPlaySample && (
+                  <button type="button" class="edt-btn edt-empty__action edt-empty__sample" onClick={onPlaySample}>
+                    {t('common.trySample')}
+                  </button>
+                )}
+              </>
             ) : (
               !creating && (
                 <button
