@@ -25,7 +25,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { FileDown, FileText, Film, ImagePlus, Trash2 } from 'lucide-preact'
 import './editor.css'
-import { getLocale, t } from '../../i18n'
+import { t } from '../../i18n'
+import { createBlankDeck, createBlankSlide } from '../../lib/blankDeck'
 import { deleteDeck, listDecks, loadDeck, saveDeck } from '../../lib/kv'
 import { emptyLlmConfig, loadLlmConfig, needsGenerationModel, subscribeLlmConfig, type SharedLlmConfigV1 } from '../../lib/llmConfig'
 import {
@@ -79,29 +80,6 @@ const SLIDE_LAYOUTS: SlideLayout[] = [
   'full_bleed_image',
   'grid',
 ]
-
-function newId(): string {
-  try {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  } catch {
-    // fall through
-  }
-  return `slide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
-}
-
-function createBlankSlide(index: number): Slide {
-  return {
-    id: newId(),
-    index,
-    type: 'content',
-    layout: 'single_column',
-    title: { text: '' },
-    body: { bullets: [], paragraphs: [] },
-    visual: { kind: 'none', elements: [] },
-    speakerNotes: '',
-    buildStage: { isBuildSlide: false, groupId: null, stageIndex: null },
-  }
-}
 
 function formatDate(iso: string): string {
   try {
@@ -760,18 +738,8 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
   }
 
   function handleCreateBlankDeck() {
-    const slide = createBlankSlide(1)
-    const now = new Date().toISOString()
-    commitDeck({
-      id: newId(),
-      title: t('editor.decks.untitled'),
-      lang: getLocale(),
-      theme: DECK_THEME_PRESETS[0].theme,
-      slides: [slide],
-      createdAt: now,
-      updatedAt: now,
-    })
-    setSelectedSlideId(slide.id)
+    const next = commitDeck(createBlankDeck())
+    setSelectedSlideId(next.slides[0].id)
     setScore(null)
     setCreating(false)
     setMode('edit')

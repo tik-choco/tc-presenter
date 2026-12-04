@@ -9,7 +9,8 @@ import { useTheme } from './hooks/useTheme'
 import { getLocale, subscribeLocale, t } from './i18n'
 import GenerateQueueToast from './components/GenerateQueueToast'
 import { Onboarding } from './components/Onboarding'
-import { loadDeck, loadDeckToResume, rememberActiveDeck } from './lib/kv'
+import { createBlankDeck } from './lib/blankDeck'
+import { loadDeck, loadDeckToResume, rememberActiveDeck, saveDeck } from './lib/kv'
 import { markOnboardingDone, shouldShowOnboarding, subscribeOnboardingRequests } from './lib/onboarding'
 import type {
   Deck,
@@ -104,6 +105,14 @@ export function App() {
     setDeck(next)
   }
 
+  function startBlankDeck() {
+    const next = createBlankDeck()
+    saveDeck(next)
+    activateDeck(next)
+    setCreating(false)
+    setTab('editor')
+  }
+
   function continueEditing() {
     const saved = loadDeckToResume()
     if (saved) {
@@ -178,6 +187,7 @@ export function App() {
             <SourcesTab
               sources={sources}
               onSourcesChange={setSources}
+              onCreateBlankDeck={startBlankDeck}
               needsModel={needsGenerationModel(config, aiSettings.tasks.orchestrator?.ref, aiSettings.tasks.worker?.ref)}
               onPlaySample={playSample}
               onContinueEditing={loadDeckToResume() ? continueEditing : undefined}

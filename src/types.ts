@@ -777,6 +777,7 @@ export interface PresentPlayerProps {
 export interface SourcesTabProps {
   sources: SourceMaterial[]
   onSourcesChange: (sources: SourceMaterial[]) => void
+  onCreateBlankDeck: () => void
   needsModel: boolean
   onContinueEditing?: () => void
   /** A pending request to focus the manual source form, consumed on arrival. */

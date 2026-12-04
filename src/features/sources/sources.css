@@ -61,12 +61,12 @@
   margin-top: 8px;
 }
 
-.src-empty__action {
+.src-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
   margin-top: 12px;
-}
-
-.src-empty__sample {
-  margin-left: 8px;
 }
 
 .src-list {

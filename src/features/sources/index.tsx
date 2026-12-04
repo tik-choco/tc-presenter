@@ -416,7 +416,7 @@ function NoteDocPicker({ entries, sources, onIngest }: NoteDocPickerProps) {
   )
 }
 
-export default function SourcesTab({ sources, onSourcesChange, needsModel, onContinueEditing, onPlaySample, onFocusManualSource }: SourcesTabProps) {
+export default function SourcesTab({ sources, onSourcesChange, onCreateBlankDeck, needsModel, onContinueEditing, onPlaySample, onFocusManualSource }: SourcesTabProps) {
   useEffect(() => {
     if (!onFocusManualSource) return
     focusManualTitle('instant')
@@ -604,19 +604,24 @@ export default function SourcesTab({ sources, onSourcesChange, needsModel, onCon
           <div class="src-empty">
             <p>{t('sources.empty')}</p>
             {needsModel && <p id="sources-generation-setup" class="src-empty__setup">{t('sources.generationSetup')}</p>}
-            <button
-              type="button"
-              class="src-btn src-btn--primary src-empty__action"
-              aria-describedby={needsModel ? 'sources-generation-setup' : undefined}
-              onClick={() => focusManualTitle('smooth')}
-            >
-              {t('sources.emptyAction')}
-            </button>
-            {onPlaySample && (
-              <button type="button" class="src-btn src-empty__action src-empty__sample" onClick={onPlaySample}>
-                {t('common.trySample')}
+            <div class="src-empty__actions">
+              <button
+                type="button"
+                class="src-btn src-btn--primary"
+                aria-describedby={needsModel ? 'sources-generation-setup' : undefined}
+                onClick={() => focusManualTitle('smooth')}
+              >
+                {t('sources.emptyAction')}
               </button>
-            )}
+              <button type="button" class="src-btn" onClick={onCreateBlankDeck}>
+                {t('editor.decks.createBlank')}
+              </button>
+              {onPlaySample && (
+                <button type="button" class="src-btn" onClick={onPlaySample}>
+                  {t('common.trySample')}
+                </button>
+              )}
+            </div>
           </div>
         ) : filteredSources.length === 0 ? (
           <div class="src-empty">{t('sources.filter.noMatch')}</div>
