@@ -1,5 +1,6 @@
 import { useLlmConfig, useRoomProviders } from '@tik-choco/mistai/preact'
 import { useAiSettings } from './lib/aiSettings'
+import { needsGenerationModel } from './lib/llmConfig'
 import { rooms } from './lib/aiNetwork'
 import { useEffect, useState } from 'preact/hooks'
 import { lazy, Suspense } from 'preact/compat'
@@ -163,6 +164,7 @@ export function App() {
             <SourcesTab
               sources={sources}
               onSourcesChange={setSources}
+              needsModel={needsGenerationModel(config, aiSettings.tasks.orchestrator?.ref, aiSettings.tasks.worker?.ref)}
               onPlaySample={playSample}
               onFocusManualSource={focusManualSource ? () => setFocusManualSource(false) : undefined}
             />

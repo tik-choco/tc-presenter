@@ -38,7 +38,7 @@ import { FileDown, FileText, Film, ImagePlus, Trash2 } from 'lucide-preact'
 import './editor.css'
 import { t } from '../../i18n'
 import { deleteDeck, listDecks, loadDeck, saveDeck } from '../../lib/kv'
-import { emptyLlmConfig, loadLlmConfig, resolveModel, subscribeLlmConfig, type SharedLlmConfigV1 } from '../../lib/llmConfig'
+import { emptyLlmConfig, loadLlmConfig, needsGenerationModel, subscribeLlmConfig, type SharedLlmConfigV1 } from '../../lib/llmConfig'
 import {
   cancelGenerateJob,
   enqueueGenerateJob,
@@ -655,7 +655,7 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
   const config = llmConfig ?? emptyLlmConfig()
   const planningRef = modelRef === undefined ? tasks.orchestrator?.ref : modelRef
   const slideRef = workerRef === undefined ? tasks.worker?.ref : workerRef
-  const needsModel = !resolveModel(config, planningRef ?? undefined) || !resolveModel(config, slideRef ?? undefined)
+  const needsModel = needsGenerationModel(config, planningRef, slideRef)
   const selected = sources.filter((source) => selectedIds.has(source.id))
   const [queuedNotice, setQueuedNotice] = useState(false)
   const [score, setScore] = useState<DeckScore | null>(null)

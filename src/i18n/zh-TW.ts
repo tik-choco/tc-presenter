@@ -28,6 +28,7 @@ const zhTW = {
   'errors.voiceListFailed': '無法取得語音清單。',
 
   'sources.empty': '尚無資料。貼上你自己的文字或 Markdown 並儲存，接著前往編輯器即可將其製作成簡報。',
+  'sources.generationSetup': '你可以立即儲存資料。若要用這些資料產生簡報，請先在設定中設定 AI。',
   'sources.emptyAction': '貼上文字或 Markdown',
   'sources.count': '共 {count} 份資料',
   'sources.filteredCount': '顯示 {shown} / {total} 份資料',

@@ -413,7 +413,7 @@ function NoteDocPicker({ entries, sources, onIngest }: NoteDocPickerProps) {
   )
 }
 
-export default function SourcesTab({ sources, onSourcesChange, onPlaySample, onFocusManualSource }: SourcesTabProps) {
+export default function SourcesTab({ sources, onSourcesChange, needsModel, onPlaySample, onFocusManualSource }: SourcesTabProps) {
   useEffect(() => {
     if (!onFocusManualSource) return
     focusManualTitle('instant')
@@ -593,9 +593,11 @@ export default function SourcesTab({ sources, onSourcesChange, onPlaySample, onF
         {sources.length === 0 ? (
           <div class="src-empty">
             <p>{t('sources.empty')}</p>
+            {needsModel && <p id="sources-generation-setup" class="src-empty__setup">{t('sources.generationSetup')}</p>}
             <button
               type="button"
               class="src-btn src-btn--primary src-empty__action"
+              aria-describedby={needsModel ? 'sources-generation-setup' : undefined}
               onClick={() => focusManualTitle('smooth')}
             >
               {t('sources.emptyAction')}

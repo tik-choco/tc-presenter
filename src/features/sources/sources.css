@@ -57,6 +57,10 @@
   border-radius: var(--radius-m);
 }
 
+.src-empty__setup {
+  margin-top: 8px;
+}
+
 .src-empty__action {
   margin-top: 12px;
 }

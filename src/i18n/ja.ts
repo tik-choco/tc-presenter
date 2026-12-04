@@ -29,6 +29,7 @@ const ja = {
 
   // ---- ソースタブ -----------------------------------------------------
   'sources.empty': 'まだソースがありません。手持ちのテキストや Markdown を貼り付けて保存し、エディタに進むとスライドを作成できます。',
+  'sources.generationSetup': '資料はすぐに保存できます。資料からスライドを生成するには、設定で AI をセットアップしてください。',
   'sources.emptyAction': 'テキストや Markdown を貼り付け',
   'sources.count': '{count} 件のソース',
   'sources.filteredCount': '{shown} / {total} 件のソース',

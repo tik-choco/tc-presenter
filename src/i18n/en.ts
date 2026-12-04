@@ -31,6 +31,7 @@ const en = {
 
   // ---- Sources tab (Wave2 C) -----------------------------------------
   'sources.empty': 'No sources yet. Paste your own text or Markdown and save it, then continue to the Editor to turn it into a deck.',
+  'sources.generationSetup': 'You can save sources now. To generate a deck from them, set up AI in Settings.',
   'sources.emptyAction': 'Paste text or Markdown',
   'sources.count': '{count} source(s)',
   'sources.filteredCount': '{shown} / {total} source(s)',
