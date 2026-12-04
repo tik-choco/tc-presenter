@@ -2,8 +2,7 @@
 // once at the app shell level (outside the tab switch in app.tsx) so it
 // stays visible regardless of which tab the user is on. Reads/writes
 // lib/generateJobs.ts's and lib/exportJobs.ts's module-level job queues (see
-// each file's public API contract) — this component owns no state of its
-// own beyond two subscribed snapshots, one per queue.
+// each file's public API contract) — the toast subscribes to both queues.
 //
 // Modeled on tc-pdf-viewer's `.ai-queue-toast` (src/App.jsx +
 // src/index.css): fixed bottom-right stack of job rows, each cancellable.
@@ -12,7 +11,7 @@
 // covers every status. Export jobs render as plain rows appended after the
 // generate jobs in the same `.gqt-list` — no separate section header, since
 // both are "things currently happening", just of different kinds.
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { X } from 'lucide-preact'
 import './generate-queue-toast.css'
 import { t } from '../i18n'
@@ -32,6 +31,10 @@ const MAX_VISIBLE = 4
 
 interface GenerateQueueToastProps {
   onOpenDeck: (deckId: string) => void
+}
+
+function isTerminal(status: GenerateJob['status']) {
+  return status === 'complete' || status === 'failed' || status === 'cancelled'
 }
 
 function statusText(job: GenerateJob): string {
@@ -126,6 +129,32 @@ export default function GenerateQueueToast({ onOpenDeck }: GenerateQueueToastPro
     }
   }, [])
 
+  const previousTerminalJobs = useRef<Set<string>>()
+  const [announcement, setAnnouncement] = useState<{ key: string; text: string }>()
+  useEffect(() => {
+    const terminalJobs = new Set<string>()
+    const messages: string[] = []
+    const changedKeys: string[] = []
+
+    for (const job of [...jobs, ...exportJobs]) {
+      if (!isTerminal(job.status)) continue
+      const kind = 'kind' in job ? job.kind : 'generate'
+      const key = `${kind}-${job.id}-${job.status}`
+      terminalJobs.add(key)
+      if (previousTerminalJobs.current && !previousTerminalJobs.current.has(key)) {
+        changedKeys.push(key)
+        messages.push(t('queue.announcement', {
+          label: job.label,
+          kind: 'kind' in job ? t(`queue.export.${job.kind}`) : t('queue.generation'),
+          status: t(`queue.${job.status}`),
+        }))
+      }
+    }
+
+    previousTerminalJobs.current = terminalJobs
+    if (messages.length) setAnnouncement({ key: changedKeys.join(' '), text: messages.join(' ') })
+  }, [jobs, exportJobs])
+
   const isEmpty = jobs.length === 0 && resumables.length === 0 && exportJobs.length === 0
 
   // Keep the toast mounted for one gqt-out cycle after the queues empty out,
@@ -147,13 +176,11 @@ export default function GenerateQueueToast({ onOpenDeck }: GenerateQueueToastPro
     return () => clearTimeout(timer)
   }, [phase])
 
-  if (phase === 'hidden') return null
-
   const visible = jobs.slice(0, MAX_VISIBLE)
   const overflow = jobs.length - visible.length
 
-  return (
-    <div class={`gqt-toast${phase === 'closing' ? ' gqt-toast--closing' : ''}`} role="status" aria-live="polite">
+  const toast = phase !== 'hidden' && (
+    <div class={`gqt-toast${phase === 'closing' ? ' gqt-toast--closing' : ''}`}>
       <div class="gqt-header">{t('queue.title')}</div>
       {resumables.length > 0 && (
         <div class="gqt-resume">
@@ -178,7 +205,7 @@ export default function GenerateQueueToast({ onOpenDeck }: GenerateQueueToastPro
                   type="button"
                   class="gqt-cancel"
                   onClick={() => discardResumableGenerateJob(r.jobKey)}
-                  aria-label={t('queue.discard')}
+                  aria-label={t('queue.discardJob', { label: r.label })}
                   title={t('queue.discard')}
                 >
                   <X size={14} />
@@ -225,8 +252,8 @@ export default function GenerateQueueToast({ onOpenDeck }: GenerateQueueToastPro
                 type="button"
                 class="gqt-cancel"
                 onClick={() => cancelGenerateJob(job.id)}
-                aria-label={t('queue.cancel')}
-                title={t('queue.cancel')}
+                aria-label={t(isTerminal(job.status) ? 'queue.dismissJob' : 'queue.cancelJob', { label: job.label })}
+                title={t(isTerminal(job.status) ? 'queue.dismiss' : 'queue.cancel')}
               >
                 <X size={14} />
               </button>
@@ -257,8 +284,8 @@ export default function GenerateQueueToast({ onOpenDeck }: GenerateQueueToastPro
                 type="button"
                 class="gqt-cancel"
                 onClick={() => cancelExportJob(job.id)}
-                aria-label={t('queue.cancel')}
-                title={t('queue.cancel')}
+                aria-label={t(isTerminal(job.status) ? 'queue.dismissJob' : 'queue.cancelJob', { label: job.label })}
+                title={t(isTerminal(job.status) ? 'queue.dismiss' : 'queue.cancel')}
               >
                 <X size={14} />
               </button>
@@ -268,5 +295,14 @@ export default function GenerateQueueToast({ onOpenDeck }: GenerateQueueToastPro
       </div>
       {overflow > 0 && <div class="gqt-overflow">{t('queue.overflow', { count: overflow })}</div>}
     </div>
+  )
+
+  return (
+    <>
+      <div class="gqt-announcement" role="status" aria-live="polite" aria-atomic="true">
+        {announcement && <span key={announcement.key}>{announcement.text}</span>}
+      </div>
+      {toast}
+    </>
   )
 }
