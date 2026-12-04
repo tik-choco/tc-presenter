@@ -1,6 +1,5 @@
-// Minimal i18n: flat catalogs, with en as both the default locale and
-// the fallback for any missing key. UI default is English (PLAN.md:
-// "UI既定は en、世界向け") — this is the *interface* language, independent of
+// Minimal i18n: flat catalogs, with English as the fallback for unsupported
+// browser languages and missing keys. The interface language is independent of
 // `Deck.lang` (the *content* language a deck is generated in, see types.ts).
 
 import en, { type TranslationKey } from './en'
@@ -18,17 +17,28 @@ function isLocale(value: string | null): value is Locale {
   return value === 'en' || value === 'ja' || value === 'zh-CN' || value === 'zh-TW'
 }
 
-function getStoredLocale(): Locale {
+function getStoredLocale(): Locale | undefined {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (isLocale(stored)) return stored
   } catch {
-    // localStorage unavailable (private mode etc.) — fall through to default
+    // localStorage unavailable — use the browser language
+  }
+}
+
+function getBrowserLocale(): Locale {
+  const [language, variant] = globalThis.navigator?.language.toLowerCase().split('-') ?? []
+  if (language === 'ja') return 'ja'
+  if (language === 'zh') {
+    return variant === 'hant' || variant === 'tw' || variant === 'hk' || variant === 'mo'
+      ? 'zh-TW'
+      : 'zh-CN'
   }
   return 'en'
 }
 
-let currentLocale: Locale = getStoredLocale()
+let currentLocale: Locale = getStoredLocale() ?? getBrowserLocale()
+if (typeof document !== 'undefined') document.documentElement.lang = currentLocale
 const listeners = new Set<(locale: Locale) => void>()
 
 export function getLocale(): Locale {
@@ -37,6 +47,7 @@ export function getLocale(): Locale {
 
 export function setLocale(locale: Locale): void {
   currentLocale = locale
+  if (typeof document !== 'undefined') document.documentElement.lang = locale
   try {
     localStorage.setItem(STORAGE_KEY, locale)
   } catch {
