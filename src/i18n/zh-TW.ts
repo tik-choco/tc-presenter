@@ -225,6 +225,8 @@ const zhTW = {
   'present.updatedAt': '更新於 {date}',
   'present.start': '開始簡報',
   'present.resume': '繼續簡報',
+  'present.sampleStartDeck': '建立自己的簡報',
+  'present.sampleReturn': '返回上一頁',
   'present.exit': '結束',
   'present.play': '播放',
   'present.pause': '暫停',

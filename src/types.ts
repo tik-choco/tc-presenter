@@ -758,6 +758,8 @@ export interface PresentPlayerProps {
   onExit: () => void
   /** Start auto-playing (TTS + auto-advance) immediately on mount. Default true. */
   autoPlay?: boolean
+  /** Offers a path to start a deck on the final slide of the built-in sample. */
+  onStartDeck?: () => void
   /** Use browser speech and the timing fallback regardless of voice settings. */
   browserNarrationOnly?: boolean
   /** Model reference; omitted uses the configured task or shared default. */
@@ -775,6 +777,8 @@ export interface PresentPlayerProps {
 export interface SourcesTabProps {
   sources: SourceMaterial[]
   onSourcesChange: (sources: SourceMaterial[]) => void
+  /** A pending request to focus the manual source form, consumed on arrival. */
+  onFocusManualSource?: () => void
   /** Plays the built-in sample deck (no AI setup needed); offered from the empty state. */
   onPlaySample?: () => void
 }

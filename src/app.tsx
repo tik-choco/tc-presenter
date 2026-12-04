@@ -64,6 +64,7 @@ export function App() {
   // First-run wizard: shown once on a fresh install, and re-openable from the
   // settings screen. Closing it (any path) marks onboarding done.
   const [playingSample, setPlayingSample] = useState(false)
+  const [focusManualSource, setFocusManualSource] = useState(false)
   const [showOnboarding, setShowOnboarding] = useState(() => shouldShowOnboarding())
   useEffect(() => subscribeOnboardingRequests(() => setShowOnboarding(true)), [])
 
@@ -116,7 +117,14 @@ export function App() {
   if (playingSample) {
     return (
       <Suspense fallback={<div class="app-loading">{t('common.loading')}</div>}>
-        <SamplePresentation onExit={() => setPlayingSample(false)} />
+        <SamplePresentation
+          onExit={() => setPlayingSample(false)}
+          onStartDeck={() => {
+            setFocusManualSource(true)
+            setTab('sources')
+            setPlayingSample(false)
+          }}
+        />
       </Suspense>
     )
   }
@@ -151,7 +159,14 @@ export function App() {
 
       <main class="app-main">
         <Suspense fallback={<div class="app-loading">{t('common.loading')}</div>}>
-          {tab === 'sources' && <SourcesTab sources={sources} onSourcesChange={setSources} onPlaySample={playSample} />}
+          {tab === 'sources' && (
+            <SourcesTab
+              sources={sources}
+              onSourcesChange={setSources}
+              onPlaySample={playSample}
+              onFocusManualSource={focusManualSource ? () => setFocusManualSource(false) : undefined}
+            />
+          )}
           {tab === 'editor' && (
             <EditorTab
               deck={deck} onDeckChange={setDeck} sources={sources}

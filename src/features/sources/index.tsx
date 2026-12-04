@@ -110,6 +110,12 @@ function SourceCard({ source, onDelete }: SourceCardProps) {
   )
 }
 
+function focusManualTitle(behavior: ScrollBehavior) {
+  const input = document.getElementById('src-add-title')
+  input?.scrollIntoView({ behavior, block: 'center' })
+  input?.focus({ preventScroll: true })
+}
+
 interface ManualAddFormProps {
   onAdd: (source: SourceMaterial) => void
 }
@@ -407,7 +413,13 @@ function NoteDocPicker({ entries, sources, onIngest }: NoteDocPickerProps) {
   )
 }
 
-export default function SourcesTab({ sources, onSourcesChange, onPlaySample }: SourcesTabProps) {
+export default function SourcesTab({ sources, onSourcesChange, onPlaySample, onFocusManualSource }: SourcesTabProps) {
+  useEffect(() => {
+    if (!onFocusManualSource) return
+    focusManualTitle('instant')
+    onFocusManualSource()
+  }, [onFocusManualSource])
+
   const sourcesRef = useRef(sources)
   const onChangeRef = useRef(onSourcesChange)
   useEffect(() => {
@@ -584,11 +596,7 @@ export default function SourcesTab({ sources, onSourcesChange, onPlaySample }: S
             <button
               type="button"
               class="src-btn src-btn--primary src-empty__action"
-              onClick={() => {
-                const input = document.getElementById('src-add-title')
-                input?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                input?.focus({ preventScroll: true })
-              }}
+              onClick={() => focusManualTitle('smooth')}
             >
               {t('sources.emptyAction')}
             </button>

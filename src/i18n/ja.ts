@@ -235,6 +235,8 @@ const ja = {
   'present.updatedAt': '{date} 更新',
   'present.start': '発表を開始',
   'present.resume': '発表を再開',
+  'present.sampleStartDeck': '自分のデッキを作る',
+  'present.sampleReturn': '前の画面に戻る',
   'present.exit': '終了',
   'present.play': '再生',
   'present.pause': '一時停止',

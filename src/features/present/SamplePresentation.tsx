@@ -41,6 +41,6 @@ const sampleDeck: Deck = {
   ],
 }
 
-export default function SamplePresentation({ onExit }: { onExit: () => void }) {
-  return <PresentPlayer deck={sampleDeck} onExit={onExit} browserNarrationOnly />
+export default function SamplePresentation({ onExit, onStartDeck }: { onExit: () => void; onStartDeck: () => void }) {
+  return <PresentPlayer deck={sampleDeck} onExit={onExit} onStartDeck={onStartDeck} browserNarrationOnly />
 }
