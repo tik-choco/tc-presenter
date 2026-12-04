@@ -42,7 +42,7 @@ function statusText(job: GenerateJob): string {
     case 'queued':
       return t('queue.queued')
     case 'running': {
-      if (!job.progress) return t('queue.queued')
+      if (!job.progress) return t('editor.create.generating')
       const stage = t(`editor.progress.stage.${job.progress.stage}`)
       // Per-slide progress ("3/12") while segment slides stream in — the
       // partial-atomicity pipeline reports each committed slide as it lands.
@@ -129,29 +129,35 @@ export default function GenerateQueueToast({ onOpenDeck }: GenerateQueueToastPro
     }
   }, [])
 
-  const previousTerminalJobs = useRef<Set<string>>()
+  const previousStatuses = useRef<Set<string>>()
   const [announcement, setAnnouncement] = useState<{ key: string; text: string }>()
   useEffect(() => {
-    const terminalJobs = new Set<string>()
+    const statuses = new Set<string>()
     const messages: string[] = []
     const changedKeys: string[] = []
 
     for (const job of [...jobs, ...exportJobs]) {
-      if (!isTerminal(job.status)) continue
-      const kind = 'kind' in job ? job.kind : 'generate'
-      const key = `${kind}-${job.id}-${job.status}`
-      terminalJobs.add(key)
-      if (previousTerminalJobs.current && !previousTerminalJobs.current.has(key)) {
+      const isExport = 'kind' in job
+      const isActiveGeneration = !isExport && (job.status === 'queued' || job.status === 'running')
+      if (!isActiveGeneration && !isTerminal(job.status)) continue
+      const kind = isExport ? job.kind : 'generate'
+      // Announce stage changes without repeating per-slide or iteration updates.
+      const stage = !isExport && job.status === 'running' ? job.progress?.stage : undefined
+      const key = `${kind}-${job.id}-${job.status}${stage ? `-${stage}` : ''}`
+      statuses.add(key)
+      if (previousStatuses.current && !previousStatuses.current.has(key)) {
         changedKeys.push(key)
-        messages.push(t('queue.announcement', {
-          label: job.label,
-          kind: 'kind' in job ? t(`queue.export.${job.kind}`) : t('queue.generation'),
-          status: t(`queue.${job.status}`),
-        }))
+        messages.push(isActiveGeneration
+          ? `${job.label}: ${statusText(job)}`
+          : t('queue.announcement', {
+              label: job.label,
+              kind: isExport ? t(`queue.export.${job.kind}`) : t('queue.generation'),
+              status: isExport ? exportStatusText(job) : statusText(job),
+            }))
       }
     }
 
-    previousTerminalJobs.current = terminalJobs
+    previousStatuses.current = statuses
     if (messages.length) setAnnouncement({ key: changedKeys.join(' '), text: messages.join(' ') })
   }, [jobs, exportJobs])
 
