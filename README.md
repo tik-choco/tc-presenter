@@ -4,11 +4,12 @@
 
 TC Presenter generates and auto-narrates slide decks from your own source material, using a local or remote LLM plus text-to-speech. It's part of the `tik-choco` family of apps (`tc-news`, `tc-chat`, `tc-storage`, ...) and shares configuration and cross-app messaging with them over the same browser origin.
 
-Four tabs:
+Five tabs:
 
 - **Sources** — collect the material a deck will be generated from: paste text/Markdown/URL+body manually, or receive articles shared from `tc-news`.
 - **Editor** — generate a new deck from selected sources (outline → slides → evaluate → refine loop), then hand-edit slides, bullets, speaker notes, and layout. Choose **Create a blank deck** in the Editor to start with one empty slide. Your slides and speaker notes save locally as you edit, and you can present without setting up a model.
 - **Present** — auto-play the deck: TTS reads each slide's speaker notes and auto-advances, with browser speech by default and an estimated-duration fallback when speech is unavailable.
+- **Chat** — present a timeline of messages, images and videos instead of slides (see below).
 - **Settings** — manage shared HTTP and room connections, task model references and reasoning effort, per-room sharing, TTS, and UI language.
 
 ## Setup
@@ -18,11 +19,20 @@ npm install
 npm run dev      # starts Vite on http://localhost:5173 (or next free port)
 npm run build    # tsc -b && vite build
 npm run typecheck # tsc -b --noEmit only
+npm test         # node tests in scripts/test-*.mjs
 ```
 
 The mistlib engine (`@tik-choco/mistlib`) and JS wrapper (`@tik-choco/mistlib-web`) come from npm. For local engine development, see `MISTLIB_LOCAL` in `.env.example`.
 
 The app works with no LLM configured: Sources/Editor/Present all render, and the Editor shows a setup prompt beside the generation controls until deck planning and slide generation have models.
+
+## Chat-style presentations
+
+The **Chat** tab presents a timeline instead of slides. Prepare Markdown messages (headings, tables, highlighted code, `$math$`), images and videos in advance, or write them while presenting; each one is appended below the last when you send it. The presenter's name and profile image can be shown or hidden separately. In full screen, Space, Enter, → or Page Down sends the next prepared item.
+
+- **Audience** — "Create link" lets people follow on their own devices over mistlib (P2P). The view follows new items until the reader scrolls back, and "Jump to latest" resumes following. Only sent items and visible profile details are shared. They are encrypted with a key in the link's fragment, and updates are signed by the presenter. Anyone with the link can read the talk, as long as the presenter's app or another viewer who has it is online. "Audience window" mirrors the talk in a second window of the same browser, without the network.
+- **Afterwards** — an ended talk stays readable in the app, through the same link, in each viewer's browser, and as a self-contained file via "Save as HTML".
+- **Storage** — talks are kept in IndexedDB. Turn on MistVault in Settings to keep an encrypted backup on your own mistl node and sync talks between devices. Files can be up to about 32 MB each. Slide decks are not part of the vault.
 
 ## AI settings
 
@@ -82,6 +92,7 @@ src/
   features/generate/      generateDeck pipeline (pure service)
   features/editor/        deck/slide editor, wraps generate + evaluator
   features/present/       auto-narrated slide player
+  features/chat/          chat-style talks, audience sharing, HTML export
   features/settings/      LLM/TTS/network/theme/locale settings
   lib/                    evaluator, llm/tts clients, shared-bus/llm-config
                            (vendored, shared across tik-choco apps), kv storage

@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'preact/hooks'
 import { LlmSettings } from '@tik-choco/mistai/preact'
+import { VaultPanel } from '@tik-choco/mistvault/preact'
+import { vault } from '../../lib/vault'
 import { aiSettingsAdapter } from '../../lib/aiSettings'
 import { getLocale, setLocale, subscribeLocale, type Locale } from '../../i18n'
 import { aiText } from '../../i18n/ai'
 import { requestOnboarding } from '../../lib/onboarding'
 import { clampWorkerConcurrency, loadGenerateRolePrefs, saveGenerateRolePrefs } from './localPrefs'
 import '@tik-choco/mistai/ui.css'
+import '@tik-choco/mistvault/ui.css'
 import './settings.css'
 export default function SettingsTab() {
   const [locale, updateLocale] = useState(getLocale)
@@ -33,5 +36,7 @@ export default function SettingsTab() {
         setPrefs(next); saveGenerateRolePrefs(next)
       }} /></label>
     </div> : null}
-  /></div>
+  />
+    <section class="set-vault"><VaultPanel controller={vault} locale={locale} appName="TC Presenter" /></section>
+  </div>
 }

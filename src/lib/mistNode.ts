@@ -16,8 +16,18 @@ function randomId(): string {
   }
 }
 
+let windowNodeId: string | null = null
+
+/** Gives this window its own unpersisted id. Call before the node is created. */
+export function claimWindowNodeId(): void {
+  windowNodeId = randomId()
+}
+
 /** Persistent id for this app's single shared MistNode. */
 export function localNodeId(): string {
+  // An audience window often runs next to the presenter's own window; sharing
+  // the stored id would make the two indistinguishable on the network.
+  if (windowNodeId) return windowNodeId
   try {
     const existing = localStorage.getItem(NODE_ID_STORAGE_KEY)
     if (existing) return existing
@@ -49,7 +59,10 @@ export async function getNode(): Promise<InstanceType<typeof MistNode>> {
       })
       node = n
       return n
-    })()
+    })().catch((error) => {
+      initPromise = null // let a later caller retry
+      throw error
+    })
   }
   return initPromise
 }

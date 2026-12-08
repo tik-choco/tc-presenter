@@ -22,9 +22,9 @@ import type {
 } from './types'
 import type { ComponentType } from 'preact/compat'
 
-type TabId = 'sources' | 'editor' | 'present' | 'settings'
+type TabId = 'sources' | 'editor' | 'present' | 'chat' | 'settings'
 
-const TABS: TabId[] = ['sources', 'editor', 'present', 'settings']
+const TABS: TabId[] = ['sources', 'editor', 'present', 'chat', 'settings']
 
 function isTabId(value: unknown): value is TabId {
   return typeof value === 'string' && (TABS as string[]).includes(value)
@@ -43,14 +43,19 @@ function isTabId(value: unknown): value is TabId {
 const SourcesTab = lazy(() => import('./features/sources')) as ComponentType<SourcesTabProps>
 const EditorTab = lazy(() => import('./features/editor')) as ComponentType<EditorTabProps>
 const PresentTab = lazy(() => import('./features/present')) as ComponentType<PresentTabProps>
+const ChatTab = lazy(() => import('./features/chat'))
 const SamplePresentation = lazy(() => import('./features/present/SamplePresentation'))
 const SettingsTab = lazy(() => import('./features/settings')) as ComponentType<SettingsTabProps>
+
+// A MistVault device link asks for confirmation in the settings panel, which
+// also removes the code from the address bar.
+const openedByVaultLink = window.location.hash.includes('tc-vault=')
 
 export function App() {
   const { theme, toggleTheme } = useTheme()
   const [, setUiLocale] = useState(getLocale)
   useEffect(() => subscribeLocale(setUiLocale), [])
-  const [tab, setTab] = useState<TabId>('sources')
+  const [tab, setTab] = useState<TabId>(() => (openedByVaultLink ? 'settings' : 'sources'))
   const { config } = useLlmConfig()
   const aiSettings = useAiSettings()
   useRoomProviders({ config, roomProvide: aiSettings.roomProvide, consumers: rooms, taskRefs: Object.values(aiSettings.tasks).map(task => task.ref), settingsOpen: tab === 'settings' })
@@ -69,7 +74,7 @@ export function App() {
   // First-run wizard: shown once on a fresh install, and re-openable from the
   // settings screen. Closing it (any path) marks onboarding done.
   const [playingSample, setPlayingSample] = useState(false)
-  const [showOnboarding, setShowOnboarding] = useState(() => shouldShowOnboarding())
+  const [showOnboarding, setShowOnboarding] = useState(() => !openedByVaultLink && shouldShowOnboarding())
   useEffect(() => subscribeOnboardingRequests(() => setShowOnboarding(true)), [])
 
   function closeOnboarding() {
@@ -209,6 +214,7 @@ export function App() {
             />
           )}
           {tab === 'present' && <PresentTab deck={deck} autoStartToken={presentAutoStartToken} />}
+          {tab === 'chat' && <ChatTab />}
           {tab === 'settings' && <SettingsTab />}
         </Suspense>
       </main>

@@ -5,3 +5,8 @@
 .set-extra label { display: flex; align-items: center; gap: 12px; }
 .set-extra input { width: 80px; }
 @media (max-width: 480px) { .set-locale-row { gap: 8px; } .set-locale-row button { font-size: 12px; } }
+.set-vault {
+  --mist-fg: var(--text); --mist-bg: var(--surface); --mist-muted: var(--text-muted);
+  --mist-border: var(--border-strong); --mist-accent: var(--primary); --mist-error: var(--danger-text);
+  max-width: 820px; margin: 24px 0; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface);
+}

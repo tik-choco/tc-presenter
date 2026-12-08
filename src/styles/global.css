@@ -248,5 +248,5 @@ a {
   .app-title { flex: 1; }
   .theme-toggle { flex-shrink: 0; }
   .tab-bar { order: 3; flex-basis: 100%; }
-  .tab-bar__item { flex: 1; white-space: nowrap; padding: 8px; }
+  .tab-bar__item { flex: 1; white-space: nowrap; padding: 8px 4px; }
 }
