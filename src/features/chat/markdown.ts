@@ -5,7 +5,7 @@ import DOMPurify from 'dompurify'
 import hljs from 'highlight.js/lib/common'
 import katex from 'katex'
 import { Marked } from 'marked'
-import type { TokenizerAndRendererExtension, Tokens } from 'marked'
+import type { Token, TokenizerAndRendererExtension, Tokens } from 'marked'
 
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
@@ -13,6 +13,17 @@ export function escapeHtml(value: string): string {
 
 function link(href: string, html: string): string {
   return /^(https?:|mailto:)/i.test(href) ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${html}</a>` : html
+}
+
+/** CommonMark leaves `**終わり。**次` unformatted because no space follows the punctuation, as is normal in Japanese and Chinese. */
+const strongWithoutSpaces: TokenizerAndRendererExtension = {
+  name: 'strong',
+  level: 'inline',
+  start: (src) => src.indexOf('**'),
+  tokenizer(src) {
+    const match = /^\*\*(?![\s*])((?:\\[^\n]|[^\\\n*])*?(?:\\[^\n]|[^\\\n*\s]))\*\*(?!\*)/.exec(src)
+    return match ? { type: 'strong', raw: match[0], text: match[1], tokens: this.lexer.inlineTokens(match[1]) } : undefined
+  },
 }
 
 function createRenderer(output: 'htmlAndMathml' | 'mathml'): Marked {
@@ -43,7 +54,7 @@ function createRenderer(output: 'htmlAndMathml' | 'mathml'): Marked {
     gfm: true,
     breaks: true,
     async: false,
-    extensions: [blockMath, inlineMath],
+    extensions: [blockMath, inlineMath, strongWithoutSpaces],
     renderer: {
       html: ({ text }) => escapeHtml(text),
       image: ({ href, text }) => link(href, escapeHtml(text || href)),
@@ -74,4 +85,44 @@ export function renderMarkdown(text: string, options: { standalone?: boolean } =
     ADD_ATTR: ['target', 'encoding'],
     FORBID_TAGS: ['style', 'form', 'img', 'video', 'audio', 'iframe', 'button', 'textarea', 'select'],
   })
+}
+
+// ---- One message per sentence ---------------------------------------------
+
+const sentences = new Intl.Segmenter(undefined, { granularity: 'sentence' })
+
+/** Splits a paragraph at sentence ends and line breaks, never inside formatting, links, code, math or brackets. */
+function splitParagraph(tokens: Token[], raw: string): string[] {
+  // Same length as `raw`, with everything that must stay whole blanked out.
+  let mask = ''
+  for (const token of tokens) {
+    if (token.type === 'text') mask += token.raw
+    else if (token.type === 'br') mask += '\n'.padStart(token.raw.length)
+    // "**Done.** Next" ends a sentence inside the formatting.
+    else mask += (/[。．！？!?.]$/.exec('text' in token ? String(token.text) : '')?.[0] ?? 'x').padStart(token.raw.length, 'x')
+  }
+  mask = mask.replace(/「[^「」\n]*」|『[^『』\n]*』|（[^（）\n]*）/g, (quote) => 'x'.repeat(quote.length))
+  return [...sentences.segment(mask)]
+    .map(({ segment, index }) => raw.slice(index, index + segment.length).trim())
+    .filter(Boolean)
+    // A sentence that now starts a line must not turn into a list or heading.
+    .map((part) => part.replace(/^(\d{1,9})([.)])(?=\s|$)/, '$1\\$2').replace(/^(#{1,6}(?=\s|$)|[+*-](?=\s|$)|>)/, '\\$1'))
+}
+
+/** Headings, list items, tables, code blocks, formulas and quotes each become one message. */
+export function splitMarkdown(text: string): string[] {
+  const definitions: Tokens.Def[] = []
+  const messages: string[] = []
+  for (const token of screen.lexer(text)) {
+    if (token.type === 'space' || token.type === 'hr') continue
+    if (token.type === 'def') definitions.push(token as Tokens.Def)
+    else if (token.type === 'paragraph') messages.push(...splitParagraph(token.tokens ?? [], token.raw.trimEnd()))
+    else if (token.type === 'list') messages.push(...(token as Tokens.List).items.map((item) => item.raw.trimEnd()))
+    else messages.push(token.raw.replace(/^\n+/, '').trimEnd())
+  }
+  // Reference links need their definition in the same message.
+  return messages.map((message) => [
+    message,
+    ...definitions.filter(({ tag }) => message.toLowerCase().includes(`[${tag}]`)).map(({ raw }) => raw.trim()),
+  ].join('\n\n'))
 }

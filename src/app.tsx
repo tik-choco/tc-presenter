@@ -43,6 +43,7 @@ function isTabId(value: unknown): value is TabId {
 const SourcesTab = lazy(() => import('./features/sources')) as ComponentType<SourcesTabProps>
 const EditorTab = lazy(() => import('./features/editor')) as ComponentType<EditorTabProps>
 const PresentTab = lazy(() => import('./features/present')) as ComponentType<PresentTabProps>
+const AgentApproval = lazy(() => import('./components/AgentApproval'))
 const ChatTab = lazy(() => import('./features/chat'))
 const SamplePresentation = lazy(() => import('./features/present/SamplePresentation'))
 const SettingsTab = lazy(() => import('./features/settings')) as ComponentType<SettingsTabProps>
@@ -219,6 +220,7 @@ export function App() {
         </Suspense>
       </main>
 
+      <Suspense fallback={null}><AgentApproval /></Suspense>
       <GenerateQueueToast onOpenDeck={handleOpenGeneratedDeck} />
       {showOnboarding && <Onboarding onClose={closeOnboarding} onPlaySample={playSample} />}
     </div>

@@ -1,6 +1,5 @@
 import 'katex/dist/katex.min.css'
 import { ArrowDown, UserRound } from 'lucide-preact'
-import type { ComponentChildren } from 'preact'
 import { memo } from 'preact/compat'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { t } from '../../i18n'
@@ -60,10 +59,10 @@ export function ItemContent({ kind, text, asset }: { kind: ItemKind; text: strin
 
 const NEAR_PX = 48
 
-interface TimelineProps { talk: PublicTalk; actions?: (itemId: string) => ComponentChildren; empty: string }
+interface TimelineProps { talk: PublicTalk; empty: string }
 
 /** Published items, oldest first. Follows new ones until the reader scrolls back. */
-export function Timeline({ talk, actions, empty }: TimelineProps) {
+export function Timeline({ talk, empty }: TimelineProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLOListElement>(null)
   // A finished talk is a document: open it at the top.
@@ -120,11 +119,7 @@ export function Timeline({ talk, actions, empty }: TimelineProps) {
             <li class="ct-item" key={item.id}>
               {talk.image && <Avatar image={talk.image} />}
               <div class="ct-message">
-                <div class="ct-byline">
-                  {talk.name && <strong>{talk.name}</strong>}
-                  <time dateTime={new Date(item.publishedAt).toISOString()}>{new Date(item.publishedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
-                  {actions?.(item.id)}
-                </div>
+                {talk.name && <div class="ct-byline"><strong>{talk.name}</strong></div>}
                 <div class="ct-bubble"><ItemContent kind={item.kind} text={item.text} asset={item.asset} /></div>
               </div>
             </li>

@@ -26,14 +26,12 @@ export async function exportHtml(talk: PublicTalk): Promise<void> {
     uris.set(id, await dataUri(new Blob([blob], { type: mime })))
   }
   const avatar = talk.image ? `<span class="ct-avatar"><img src="${uris.get(talk.image.id)}" alt=""></span>` : ''
-  const items = talk.items.map(({ kind, text, asset, publishedAt }) => {
+  const items = talk.items.map(({ kind, text, asset }) => {
     const src = asset && uris.get(asset.id)
     const media = !src ? ''
       : kind === 'image' ? `<div class="ct-media"><img src="${src}" alt="${escapeHtml(text || t('chat.image'))}"></div>`
         : `<video class="ct-media" src="${src}" controls playsinline preload="metadata"></video>`
-    const date = new Date(publishedAt)
-    return `<li class="ct-item">${avatar}<div class="ct-message"><div class="ct-byline">${talk.name ? `<strong>${escapeHtml(talk.name)}</strong>` : ''}`
-      + `<time datetime="${date.toISOString()}">${escapeHtml(date.toLocaleString())}</time></div>`
+    return `<li class="ct-item">${avatar}<div class="ct-message">${talk.name ? `<div class="ct-byline"><strong>${escapeHtml(talk.name)}</strong></div>` : ''}`
       + `<div class="ct-bubble">${media}${text ? `<div class="ct-markdown">${renderMarkdown(text, { standalone: true })}</div>` : ''}</div></div></li>`
   })
   const title = escapeHtml(talk.title)
@@ -42,8 +40,8 @@ export async function exportHtml(talk: PublicTalk): Promise<void> {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
 <style>${tokensCss}${timelineCss}
-*{box-sizing:border-box}body{margin:0;padding:24px 16px;color:var(--text);background:var(--page)}a{color:var(--primary)}
-body>h1{max-width:820px;margin:0 auto 24px;font-size:24px;overflow-wrap:anywhere}.ct-item{animation:none}</style></head>
+*{box-sizing:border-box}body{margin:0;font-size:20px;padding:24px 16px;color:var(--text);background:var(--page)}a{color:var(--primary)}
+body>h1{max-width:960px;margin:0 auto 24px;font-size:24px;overflow-wrap:anywhere}.ct-item{animation:none}</style></head>
 <body><h1>${title}</h1><ol class="ct-list">${items.join('\n')}</ol></body></html>`
 
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))

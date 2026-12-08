@@ -12,6 +12,7 @@ import { audienceUrl, stopSharing } from './share'
 import { addTalk, deleteReceived, deleteTalk, listReceived, listShares, listTalks, subscribe } from './store'
 import type { Received, Share } from './store'
 import { TalkScreen } from './TalkScreen'
+import { useUndo } from './useUndo'
 import './chat.css'
 
 // The tab unmounts when another one is opened; keep the same talk on return.
@@ -21,6 +22,9 @@ export default function ChatTab() {
   const [data, setData] = useState<{ talks: Talk[]; shares: Share[]; received: Received[] } | null>(null)
   const [openId, setOpenId] = useState(lastOpenId)
   const [error, setError] = useState('')
+  /** Deleted from the list, but kept until undoing is no longer offered. */
+  const [hidden, setHidden] = useState<string[]>([])
+  const { toast, offer } = useUndo()
   const report = (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause))
   const open = (id: string | null) => { lastOpenId = id; setOpenId(id) }
 
@@ -51,15 +55,17 @@ export default function ChatTab() {
     }
   }
 
-  async function remove(target: Talk) {
-    if (!window.confirm(t('chat.deleteConfirm', { title: target.meta.title }))) return
-    try {
-      await stopSharing(target.id)
-      await deleteTalk(target.id)
-    } catch (cause) {
-      report(cause)
-    }
+  function remove(key: string, title: string, commit: () => Promise<void>) {
+    const reveal = () => setHidden((current) => current.filter((entry) => entry !== key))
+    setHidden((current) => [...current, key])
+    offer({
+      label: t('chat.talkDeleted', { title: title || t('chat.untitled') }),
+      undo: reveal,
+      commit: () => void commit().catch((cause) => { report(cause); reveal() }),
+    })
   }
+  const talks = data?.talks.filter(({ id }) => !hidden.includes(id)) ?? []
+  const received = data?.received.filter(({ room }) => !hidden.includes(room)) ?? []
 
   return (
     <div class="cp-tab">
@@ -69,7 +75,7 @@ export default function ChatTab() {
         </p>
       )}
       {!data ? !error && <div class="app-loading">{t('common.loading')}</div>
-        : talk ? <TalkScreen key={talk.id} talk={talk} share={data.shares.find(({ talkId }) => talkId === talk.id)} onBack={() => open(null)} onError={report} />
+        : talk ? <TalkScreen key={talk.id} talk={talk} share={data.shares.find(({ talkId }) => talkId === talk.id)} onBack={() => open(null)} offerUndo={offer} onError={report} />
           : (
             <div class="cp-library">
               <div class="cp-library__head">
@@ -77,23 +83,23 @@ export default function ChatTab() {
                 <button type="button" class="cp-button cp-button--primary" onClick={() => void create()}><MessageSquarePlus size={16} aria-hidden="true" />{t('chat.create')}</button>
               </div>
               <VaultStatus />
-              {data.talks.length === 0 && <p class="cp-empty">{t('chat.empty')}</p>}
+              {talks.length === 0 && <p class="cp-empty">{t('chat.empty')}</p>}
               <ul class="cp-list">
-                {data.talks.toSorted((a, b) => lastChange(b) - lastChange(a)).map((entry) => (
+                {talks.toSorted((a, b) => lastChange(b) - lastChange(a)).map((entry) => (
                   <li key={entry.id}>
                     <button type="button" class="cp-list__open" onClick={() => open(entry.id)}>
                       <strong>{entry.meta.title || t('chat.untitled')}</strong>
                       <span class="cp-hint">{t(`chat.status.${entry.phase.status}`)} · {t('chat.sentCount', { sent: publishedItems(entry).length, total: entry.items.length })} · {new Date(lastChange(entry)).toLocaleString()}</span>
                     </button>
-                    <button type="button" class="cp-icon" aria-label={t('common.delete')} title={t('common.delete')} onClick={() => void remove(entry)}><Trash2 size={16} /></button>
+                    <button type="button" class="cp-icon" aria-label={t('common.delete')} title={t('common.delete')} onClick={() => remove(entry.id, entry.meta.title, async () => { await stopSharing(entry.id); await deleteTalk(entry.id) })}><Trash2 size={16} /></button>
                   </li>
                 ))}
               </ul>
-              {data.received.length > 0 && (
+              {received.length > 0 && (
                 <>
                   <h3>{t('chat.received')}</h3>
                   <ul class="cp-list">
-                    {data.received.toSorted((a, b) => b.receivedAt - a.receivedAt).map((entry) => (
+                    {received.toSorted((a, b) => b.receivedAt - a.receivedAt).map((entry) => (
                       <li key={entry.room}>
                         <a class="cp-list__open" href={audienceUrl(linkHash(entry.link))} target="_blank" rel="noopener">
                           <strong>{entry.talk.title || t('chat.untitled')}</strong>
@@ -101,7 +107,7 @@ export default function ChatTab() {
                         </a>
                         <button
                           type="button" class="cp-icon" aria-label={t('common.delete')} title={t('common.delete')}
-                          onClick={() => { if (window.confirm(t('chat.deleteConfirm', { title: entry.talk.title }))) deleteReceived(entry.room).catch(report) }}
+                          onClick={() => remove(entry.room, entry.talk.title, () => deleteReceived(entry.room))}
                         ><Trash2 size={16} /></button>
                       </li>
                     ))}
@@ -110,6 +116,7 @@ export default function ChatTab() {
               )}
             </div>
           )}
+      {toast}
     </div>
   )
 }

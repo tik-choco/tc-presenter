@@ -81,12 +81,14 @@ const listeners = new Set<() => void>()
 const editListeners = new Set<() => void>()
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('tc-presenter-talks-v1')
 const emit = () => { for (const listener of [...listeners]) listener() }
-if (channel) channel.onmessage = emit
+const notifyEdit = () => { for (const listener of [...editListeners]) listener() }
+// The audience window has no vault of its own; the app's windows save its edits.
+if (channel) channel.onmessage = ({ data }) => { emit(); if (data === 'edited') notifyEdit() }
 
 function changed(edited = false): void {
   emit()
-  channel?.postMessage(null)
-  if (edited) for (const listener of [...editListeners]) listener()
+  channel?.postMessage(edited ? 'edited' : null)
+  if (edited) notifyEdit()
 }
 
 /** Any change to stored talks, assets or shares, including from other tabs. */
@@ -95,7 +97,7 @@ export function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-/** Edits the user made in this tab only: restoring a vault must not schedule another save. */
+/** Edits the user made, in any window: restoring a vault must not schedule another save. */
 export function subscribeEdits(listener: () => void): () => void {
   editListeners.add(listener)
   return () => editListeners.delete(listener)

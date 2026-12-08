@@ -1,27 +1,29 @@
 import { makeProfileImage } from '@tik-choco/mistseed/profile/image'
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Download, ExternalLink, Maximize, Pencil, Play, Send, Square, Trash2, X } from 'lucide-preact'
+import { ArrowLeft, Copy, Download, Maximize, MonitorPlay, Play, Square, X } from 'lucide-preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { t } from '../../i18n'
-import { Composer, readFile } from './Composer'
-import { IMAGE_TYPES, MAX_NAME, MAX_TITLE, addItems, editItem, linkHash, moveItem, preparedItems, publishItem, removeItem, setMeta, setStatus, toPublic } from './model'
-import type { Talk } from './model'
+import { Composer, hasFiles, readFile } from './Composer'
+import { IMAGE_TYPES, MAX_NAME, MAX_TITLE, addItems, linkHash, preparedItems, publishItem, removeItem, restoreItem, setMeta, setStatus, toPublic } from './model'
+import type { Talk, TalkItem } from './model'
+import { PresenterTool } from './PresenterTool'
+import { sendNext, useSendKeys } from './sendKeys'
 import { audienceUrl, shareStatus, startSharing, stopSharing, subscribeShareStatus } from './share'
-import { updateTalk } from './store'
+import { getAsset, updateTalk } from './store'
 import type { AssetData, Share } from './store'
-import { Avatar, ItemContent, Timeline } from './Timeline'
+import { TalkEditor } from './TalkEditor'
+import { Avatar, Timeline } from './Timeline'
+import type { Undoable } from './useUndo'
 
 const VIEW_WINDOW = 'tc-presenter-talk-view'
 export const localViewHash = (talkId: string) => `#talk-view=${talkId}`
 
-interface TalkScreenProps { talk: Talk; share: Share | undefined; onBack: () => void; onError: (error: unknown) => void }
+interface TalkScreenProps { talk: Talk; share: Share | undefined; onBack: () => void; offerUndo: (action: Undoable) => void; onError: (error: unknown) => void }
 
-export function TalkScreen({ talk, share, onBack, onError }: TalkScreenProps) {
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [stage, setStage] = useState(false)
+export function TalkScreen({ talk, share, onBack, offerUndo, onError }: TalkScreenProps) {
+  const [mode, setMode] = useState<'edit' | 'tool' | 'stage'>('edit')
   const view = useMemo(() => toPublic(talk), [talk])
   const prepared = preparedItems(talk)
   const ended = talk.phase.status === 'ended'
-  const editing = talk.items.find((item) => item.id === editingId) ?? null
 
   async function change(edit: (talk: Talk) => Talk, files?: AssetData[]): Promise<boolean> {
     try {
@@ -32,21 +34,31 @@ export function TalkScreen({ talk, share, onBack, onError }: TalkScreenProps) {
       return false
     }
   }
-  /** Reads the queue inside the transaction, so quick presses send successive items. */
-  const sendNext = () => void change((current) => {
-    const next = current.phase.status === 'ended' ? undefined : preparedItems(current)[0]
-    return next ? publishItem(current, next.id) : current
-  })
-  const remove = (id: string) => { if (window.confirm(t('chat.deleteItemConfirm'))) void change((current) => removeItem(current, id)) }
+  const next = () => { sendNext(talk.id).catch(onError) }
+  const send = (id: string) => void change((current) => publishItem(current, id))
+  const openWindow = () => { if (!window.open(audienceUrl(localViewHash(talk.id)), VIEW_WINDOW, 'popup,width=1280,height=720')) onError(new Error(t('present.stagePopupBlocked'))) }
+  async function remove(item: TalkItem) {
+    // The file goes with its last use, so keep it at hand for undoing.
+    const blob = item.asset && await getAsset(item.asset.id).catch(() => undefined)
+    if (!await change((current) => removeItem(current, item.id))) return
+    offerUndo({
+      label: t('chat.itemDeleted'),
+      undo: () => void change((current) => restoreItem(current, item), item.asset && blob ? [{ asset: item.asset, blob }] : []),
+    })
+  }
 
-  const itemActions = (id: string) => (
-    <span class="cp-actions">
-      <button type="button" class="cp-icon" aria-label={t('chat.edit')} title={t('chat.edit')} onClick={() => setEditingId(id)}><Pencil size={14} /></button>
-      <button type="button" class="cp-icon" aria-label={t('common.delete')} title={t('common.delete')} onClick={() => remove(id)}><Trash2 size={14} /></button>
-    </span>
-  )
+  // A file that misses its target must not replace the app.
+  useEffect(() => {
+    const guard = (event: DragEvent) => { if (hasFiles(event)) event.preventDefault() }
+    window.addEventListener('dragover', guard)
+    window.addEventListener('drop', guard)
+    return () => { window.removeEventListener('dragover', guard); window.removeEventListener('drop', guard) }
+  }, [])
 
-  if (stage) return <Stage talk={talk} remaining={prepared.length} onNext={sendNext} onExit={() => setStage(false)} />
+  const composer = (live: boolean) => !ended && <Composer live={live} onAdd={(items, files, publish) => change((current) => addItems(current, items, { publish }), files)} onError={onError} />
+
+  if (mode === 'stage') return <Stage talk={talk} remaining={prepared.length} onNext={next} onExit={() => setMode('edit')} />
+  if (mode === 'tool') return <PresenterTool talk={talk} onNext={next} onSend={send} onOpenWindow={openWindow} onExit={() => setMode('edit')}>{composer(true)}</PresenterTool>
 
   return (
     <div class="cp-talk">
@@ -55,52 +67,21 @@ export function TalkScreen({ talk, share, onBack, onError }: TalkScreenProps) {
         <h2>{talk.meta.title || t('chat.untitled')}</h2>
         <span class={`cp-status cp-status--${talk.phase.status}`}>{t(`chat.status.${talk.phase.status}`)}</span>
         <span class="cp-spacer" />
-        <button type="button" class="cp-button" onClick={() => setStage(true)}><Maximize size={16} aria-hidden="true" />{t('chat.stage')}</button>
-        <button type="button" class="cp-button" onClick={() => window.open(audienceUrl(localViewHash(talk.id)), VIEW_WINDOW)}><ExternalLink size={16} aria-hidden="true" />{t('chat.viewWindow')}</button>
+        {!ended && <button type="button" class="cp-button cp-button--primary" onClick={() => { openWindow(); setMode('tool') }}><MonitorPlay size={16} aria-hidden="true" />{t('chat.tool')}</button>}
+        <button type="button" class="cp-button" onClick={() => setMode('stage')}><Maximize size={16} aria-hidden="true" />{t('chat.stage')}</button>
         <button type="button" class="cp-button" onClick={() => { import('./exportHtml').then(({ exportHtml }) => exportHtml(view)).catch(onError) }}><Download size={16} aria-hidden="true" />{t('chat.export')}</button>
         {ended
           ? <button type="button" class="cp-button" onClick={() => void change((current) => setStatus(current, 'live'))}><Play size={16} aria-hidden="true" />{t('chat.resume')}</button>
-          : <button type="button" class="cp-button" onClick={() => { if (window.confirm(t('chat.endConfirm'))) { setEditingId(null); void change((current) => setStatus(current, 'ended')) } }}><Square size={16} aria-hidden="true" />{t('chat.end')}</button>}
+          : <button type="button" class="cp-button" onClick={() => { void change((current) => setStatus(current, 'ended')) }}><Square size={16} aria-hidden="true" />{t('chat.end')}</button>}
       </header>
       <div class="cp-columns">
         <section class="cp-main">
-          <Timeline key={talk.id} talk={view} actions={ended ? undefined : itemActions} empty={t('chat.timelineEmpty')} />
-          {!ended && (
-            <Composer
-              editing={editing}
-              onCancelEdit={() => setEditingId(null)}
-              onSaveEdit={async (id, text) => {
-                const saved = await change((current) => editItem(current, id, text))
-                if (saved) setEditingId(null)
-                return saved
-              }}
-              onAdd={(items, files, publish) => change((current) => addItems(current, items, publish), files)}
-              onError={onError}
-            />
-          )}
+          {ended
+            ? <Timeline talk={view} empty={t('chat.timelineEmpty')} />
+            : <TalkEditor talk={talk} change={change} onRemove={(item) => void remove(item)} onSend={send} onError={onError} />}
+          {composer(false)}
         </section>
         <aside class="cp-side">
-          {!ended && (
-            <section class="cp-panel">
-              <h3>{t('chat.prepared', { count: prepared.length })}</h3>
-              <button type="button" class="cp-button cp-button--primary cp-next" disabled={prepared.length === 0} onClick={sendNext}><Send size={18} aria-hidden="true" />{t('chat.sendNext')}</button>
-              {prepared.length === 0 && <p class="cp-hint">{t('chat.preparedEmpty')}</p>}
-              <ol class="cp-prepared">
-                {prepared.map((item, index) => (
-                  <li key={item.id}>
-                    <div class="cp-prepared__body"><ItemContent kind={item.kind} text={item.text} asset={item.asset} /></div>
-                    <div class="cp-prepared__actions">
-                      <button type="button" class="cp-icon" disabled={index === 0} aria-label={t('chat.moveUp')} title={t('chat.moveUp')} onClick={() => void change((current) => moveItem(current, item.id, -1))}><ArrowUp size={14} /></button>
-                      <button type="button" class="cp-icon" disabled={index === prepared.length - 1} aria-label={t('chat.moveDown')} title={t('chat.moveDown')} onClick={() => void change((current) => moveItem(current, item.id, 1))}><ArrowDown size={14} /></button>
-                      {itemActions(item.id)}
-                      <span class="cp-spacer" />
-                      <button type="button" class="cp-button" onClick={() => void change((current) => publishItem(current, item.id))}>{t('chat.sendThis')}</button>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
           <SharePanel talkId={talk.id} share={share} onError={onError} />
           <ProfilePanel talk={talk} change={change} onError={onError} />
         </aside>
@@ -187,33 +168,23 @@ function ProfilePanel({ talk, change, onError }: { talk: Talk; change: (edit: (t
   )
 }
 
-const NEXT_KEYS = [' ', 'Enter', 'ArrowRight', 'PageDown']
-
 /** Projector view on a single screen: the timeline, and keys to send what was prepared. */
 function Stage({ talk, remaining, onNext, onExit }: { talk: Talk; remaining: number; onNext: () => void; onExit: () => void }) {
   const root = useRef<HTMLDivElement>(null)
   const view = useMemo(() => toPublic(talk), [talk])
-  const handlers = useRef({ onNext, onExit })
-  handlers.current = { onNext, onExit }
+  const exit = useRef(onExit)
+  exit.current = onExit
+  useSendKeys(onNext, onExit)
 
   useEffect(() => {
     const element = root.current!
     let entered = false
     element.focus()
     element.requestFullscreen?.().then(() => { entered = true }).catch(() => {})
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { handlers.current.onExit(); return }
-      if (!NEXT_KEYS.includes(event.key) || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
-      if ((event.target as HTMLElement).closest('button, a, video, input, textarea')) return
-      event.preventDefault()
-      handlers.current.onNext()
-    }
     // Esc in fullscreen is handled by the browser and only reported this way.
-    const onFullscreen = () => { if (entered && !document.fullscreenElement) handlers.current.onExit() }
-    window.addEventListener('keydown', onKey)
+    const onFullscreen = () => { if (entered && !document.fullscreenElement) exit.current() }
     document.addEventListener('fullscreenchange', onFullscreen)
     return () => {
-      window.removeEventListener('keydown', onKey)
       document.removeEventListener('fullscreenchange', onFullscreen)
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
     }

@@ -60,7 +60,7 @@ export const MAX_ASSET_BYTES = 32 * 1024 * 1024 - 64 * 1024
 export const MAX_TEXT = 100_000
 export const MAX_TITLE = 300
 export const MAX_NAME = 64
-const MAX_ITEMS = 5_000
+export const MAX_ITEMS = 5_000
 const MAX_IDS = 100_000
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -103,13 +103,36 @@ export function lastChange(talk: Talk): number {
 
 export type NewItem = Pick<TalkItem, 'kind' | 'text' | 'asset'>
 
-export function addItems(talk: Talk, added: NewItem[], publish: boolean): Talk {
-  const order = talk.items.reduce((max, item) => Math.max(max, item.order), 0)
-  const items = added.map((item, index) => ({
-    ...item, id: crypto.randomUUID(), order: order + index + 1, publishedAt: null, updatedAt: Date.now(),
-  }))
-  const next = { ...talk, items: [...talk.items, ...items] }
+/** Adds items to the queue before `beforeId` (default: at its end), or sends them right away. */
+export function addItems(talk: Talk, added: NewItem[], { publish = false, beforeId = null }: { publish?: boolean; beforeId?: string | null } = {}): Talk {
+  if (talk.items.length + added.length > MAX_ITEMS) throw new Error(`A presentation can have up to ${MAX_ITEMS} items`)
+  const items = added.map((item) => ({ ...item, id: crypto.randomUUID(), order: 0, publishedAt: null, updatedAt: Date.now() }))
+  const next = arrange({ ...talk, items: [...talk.items, ...items] }, items.map((item) => item.id), beforeId)
   return publish ? items.reduce((current, item) => publishItem(current, item.id), next) : next
+}
+
+/** Moves prepared items, in the given order, before `beforeId` or to the end. */
+function arrange(talk: Talk, ids: string[], beforeId: string | null): Talk {
+  const queue = preparedItems(talk).map((item) => item.id).filter((id) => !ids.includes(id))
+  const at = beforeId === null ? -1 : queue.indexOf(beforeId)
+  queue.splice(at < 0 ? queue.length : at, 0, ...ids)
+  const orders = new Map(queue.map((id, index) => [id, index + 1]))
+  return {
+    ...talk,
+    items: talk.items.map((item) => {
+      const order = orders.get(item.id)
+      return order === undefined || order === item.order ? item : { ...item, order, updatedAt: nextTime(item.updatedAt) }
+    }),
+  }
+}
+
+export function moveItem(talk: Talk, id: string, beforeId: string | null): Talk {
+  return id === beforeId || !talk.items.some((item) => item.id === id && item.publishedAt === null) ? talk : arrange(talk, [id], beforeId)
+}
+
+/** Undoes a deletion. Deleted ids stay deleted everywhere, so the item returns under a new one. */
+export function restoreItem(talk: Talk, item: TalkItem): Talk {
+  return { ...talk, items: [...talk.items, { ...item, id: crypto.randomUUID(), updatedAt: nextTime(item.updatedAt) }] }
 }
 
 /** Publishes at the end of the timeline; the first one takes a draft live. */
@@ -129,22 +152,6 @@ export function editItem(talk: Talk, id: string, text: string): Talk {
 
 export function removeItem(talk: Talk, id: string): Talk {
   return { ...talk, items: talk.items.filter((item) => item.id !== id), removed: [...new Set([...talk.removed, id])].sort(compare) }
-}
-
-export function moveItem(talk: Talk, id: string, offset: -1 | 1): Talk {
-  const prepared = preparedItems(talk)
-  const from = prepared.findIndex((item) => item.id === id)
-  const to = from + offset
-  if (from < 0 || to < 0 || to >= prepared.length) return talk
-  prepared.splice(to, 0, ...prepared.splice(from, 1))
-  const orders = new Map(prepared.map((item, index) => [item.id, index + 1]))
-  return {
-    ...talk,
-    items: talk.items.map((item) => {
-      const order = orders.get(item.id)
-      return order === undefined || order === item.order ? item : { ...item, order, updatedAt: nextTime(item.updatedAt) }
-    }),
-  }
 }
 
 export function setMeta(talk: Talk, patch: Partial<Omit<TalkMeta, 'updatedAt'>>): Talk {

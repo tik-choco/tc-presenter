@@ -6,6 +6,7 @@ import { useTheme } from '../../hooks/useTheme'
 import { t } from '../../i18n'
 import { toPublic } from './model'
 import type { TalkLink } from './model'
+import { sendNext, useSendKeys } from './sendKeys'
 import { getTalk, subscribe } from './store'
 import { Timeline } from './Timeline'
 import { followTalk } from './viewer'
@@ -31,7 +32,19 @@ export default function AudienceView({ source }: { source: TalkLink | string }) 
   const [error, setError] = useState('')
   const local = typeof source === 'string'
   useEffect(() => (typeof source === 'string' ? followLocal(source, setState) : followTalk(source, setState)), [source])
+  // Like a slide show window: it usually has the focus while presenting.
+  useSendKeys(typeof source === 'string' ? () => { sendNext(source).catch((cause) => setError(cause instanceof Error ? cause.message : String(cause))) } : null)
   useEffect(() => { if (talk?.title) document.title = talk.title }, [talk?.title])
+
+  // On a projector only the messages matter; controls are in the presenter's window.
+  if (local && talk) {
+    return (
+      <div class="cp-stage">
+        {error && <p class="cp-error" role="alert">{error}</p>}
+        <Timeline talk={talk} empty={talk.title} />
+      </div>
+    )
+  }
 
   return (
     <div class="cp-audience">

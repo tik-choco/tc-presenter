@@ -6,6 +6,7 @@ import { aiSettingsAdapter } from '../../lib/aiSettings'
 import { getLocale, setLocale, subscribeLocale, type Locale } from '../../i18n'
 import { aiText } from '../../i18n/ai'
 import { requestOnboarding } from '../../lib/onboarding'
+import { AgentSettings } from './AgentSettings'
 import { clampWorkerConcurrency, loadGenerateRolePrefs, saveGenerateRolePrefs } from './localPrefs'
 import '@tik-choco/mistai/ui.css'
 import '@tik-choco/mistvault/ui.css'
@@ -38,5 +39,6 @@ export default function SettingsTab() {
     </div> : null}
   />
     <section class="set-vault"><VaultPanel controller={vault} locale={locale} appName="TC Presenter" /></section>
+    <AgentSettings />
   </div>
 }

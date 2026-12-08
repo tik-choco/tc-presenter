@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import ts from 'typescript'
@@ -7,11 +8,15 @@ const source = fs.readFileSync(new URL('../src/features/chat/model.ts', import.m
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const m = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`)
 
+const markdown = {}
+const markdownSource = fs.readFileSync(new URL('../src/features/chat/markdown.ts', import.meta.url), 'utf8')
+new Function('require', 'exports', ts.transpileModule(markdownSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText)(createRequire(import.meta.url), markdown)
+
 const empty = { talks: [], deleted: [] }
 const image = { id: `f:${'a'.repeat(64)}`, mime: 'image/png', size: 10 }
 const state = (...talks) => m.mergeState({ talks, deleted: [] }, empty)
 const message = (text) => ({ kind: 'markdown', text, asset: null })
-const talkWith = (...texts) => m.addItems(m.createTalk('Talk'), texts.map(message), false)
+const talkWith = (...texts) => m.addItems(m.createTalk('Talk'), texts.map(message))
 
 /** Merging must give one result whatever the order, and repeating it must change nothing. */
 function converge(...states) {
@@ -27,8 +32,8 @@ function converge(...states) {
 
 test('edits from two devices are all kept', () => {
   const base = talkWith('one', 'two')
-  const left = m.addItems(base, [message('left')], true)
-  const right = m.setMeta(m.addItems(base, [message('right')], false), { title: 'Renamed' })
+  const left = m.addItems(base, [message('left')], { publish: true })
+  const right = m.setMeta(m.addItems(base, [message('right')]), { title: 'Renamed' })
   const [talk] = converge(state(left), state(right), state(base)).talks
   assert.deepEqual(talk.items.map((item) => item.text).sort(), ['left', 'one', 'right', 'two'])
   assert.equal(talk.meta.title, 'Renamed')
@@ -61,13 +66,18 @@ test('deleted items and talks do not come back', () => {
 
 test('items are sent in prepared order and stay in sending order', () => {
   let talk = talkWith('one', 'two', 'three')
-  talk = m.moveItem(talk, m.preparedItems(talk)[2].id, -1)
+  const [one, two, three] = m.preparedItems(talk)
+  talk = m.moveItem(talk, three.id, two.id)
+  talk = m.moveItem(m.moveItem(talk, one.id, null), one.id, three.id)
+  talk = m.addItems(talk, [message('a'), message('b')], { beforeId: two.id })
   while (m.preparedItems(talk).length) talk = m.publishItem(talk, m.preparedItems(talk)[0].id)
-  assert.deepEqual(m.publishedItems(talk).map((item) => item.text), ['one', 'three', 'two'])
+  assert.deepEqual(m.publishedItems(talk).map((item) => item.text), ['one', 'three', 'a', 'b', 'two'])
+  const restored = m.restoreItem(m.removeItem(talk, three.id), talk.items.find((item) => item.id === three.id))
+  assert.deepEqual(m.publishedItems(m.mergeState(state(restored), state(talk)).talks[0]).map((item) => item.text), ['one', 'three', 'a', 'b', 'two'])
 })
 
 test('vault data round-trips and malformed data is rejected', () => {
-  const talk = m.setMeta(m.addItems(talkWith('one'), [{ kind: 'image', text: '', asset: image }], true), { image })
+  const talk = m.setMeta(m.addItems(talkWith('one'), [{ kind: 'image', text: '', asset: image }], { publish: true }), { image })
   const valid = state(talk)
   assert.deepEqual(m.parseState(JSON.parse(JSON.stringify(valid))), valid)
   const broken = (change) => { const copy = structuredClone(valid); change(copy.talks[0], copy); return () => m.parseState(copy) }
@@ -113,4 +123,22 @@ test('shared content opens only with the secret in the link', async () => {
   const sealed = await m.encrypt(link.secret, bytes)
   assert.deepEqual(await m.decrypt(link.secret, sealed), bytes)
   await assert.rejects(m.decrypt(other.link.secret, sealed))
+})
+
+test('a script is split into one message per sentence', () => {
+  const split = markdown.splitMarkdown
+  assert.deepEqual(split('今日は**重要**な話です。まず背景から！次に $a. b$ を見ます。\n改行も区切り'), ['今日は**重要**な話です。', 'まず背景から！', '次に $a. b$ を見ます。', '改行も区切り'])
+  assert.deepEqual(split('Version 2.0 is out. See [the. docs](https://example.test/a.b). Done?'), ['Version 2.0 is out.', 'See [the. docs](https://example.test/a.b).', 'Done?'])
+  assert.deepEqual(split('彼は「はい。」と言った。**終わり。**次へ。'), ['彼は「はい。」と言った。', '**終わり。**', '次へ。'])
+  assert.deepEqual(split('絵文字😀です。`a。b`も。'), ['絵文字😀です。', '`a。b`も。'])
+  assert.deepEqual(split(' \n\n'), [])
+})
+
+test('blocks stay whole when a script is split', () => {
+  const table = '| A | B |\n|---|---|\n| 1。2 | 3 |'
+  const code = '```js\na()\n\nb()\n```'
+  const math = '$$\nx^2\n$$'
+  assert.deepEqual(markdown.splitMarkdown(`# 見出し。続き\n\n- 一つ\n  - 子。項目\n- 二つ\n\n---\n\n3. 三\n4. 四\n\n${table}\n\n${code}\n\n${math}\n\n> 引用。です`),
+    ['# 見出し。続き', '- 一つ\n  - 子。項目', '- 二つ', '3. 三', '4. 四', table, code, math, '> 引用。です'])
+  assert.deepEqual(markdown.splitMarkdown('See [a][x]. Then b.\n\n[x]: https://example.test/'), ['See [a][x].\n\n[x]: https://example.test/', 'Then b.'])
 })

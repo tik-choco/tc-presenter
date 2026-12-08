@@ -39,6 +39,13 @@ export function useTheme() {
     }
   }, [theme])
 
+  // Other windows of the app (audience, stage) follow a change made in one.
+  useEffect(() => {
+    const follow = (event: StorageEvent) => { if (event.key === STORAGE_KEY) setTheme(getStoredTheme()) }
+    window.addEventListener('storage', follow)
+    return () => window.removeEventListener('storage', follow)
+  }, [])
+
   const toggleTheme = useCallback(() => {
     setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
   }, [])
