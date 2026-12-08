@@ -8,6 +8,9 @@ export type ItemKind = 'markdown' | 'image' | 'video'
 /** `id` is `f:` + SHA-256 of the bytes, which also names the vault part. */
 export interface Asset { id: string; mime: string; size: number }
 
+/** Frame of a message: percent of the timeline's width, and the least height in em (0: as tall as the content). */
+export interface ItemSize { width: number; height: number }
+
 export interface TalkMeta {
   title: string
   name: string
@@ -23,6 +26,8 @@ export interface TalkItem {
   /** Markdown body, or the caption of an image/video. */
   text: string
   asset: Asset | null
+  /** Set by the presenter; without it the frame fits the content. */
+  size?: ItemSize
   /** Position among prepared items. Published items sort by `publishedAt`. */
   order: number
   publishedAt: number | null
@@ -43,7 +48,7 @@ export interface TalkState { talks: Talk[]; deleted: string[] }
 
 /** `cid` locates the encrypted bytes; it only exists in a shared snapshot. */
 export type PublicAsset = Asset & { cid?: string }
-export interface PublicItem { id: string; kind: ItemKind; text: string; asset: PublicAsset | null; publishedAt: number }
+export interface PublicItem { id: string; kind: ItemKind; text: string; asset: PublicAsset | null; size?: ItemSize; publishedAt: number }
 export interface PublicTalk {
   v: 1
   title: string
@@ -61,6 +66,8 @@ export const MAX_TEXT = 100_000
 export const MAX_TITLE = 300
 export const MAX_NAME = 64
 export const MAX_ITEMS = 5_000
+export const MIN_WIDTH = 15
+export const MAX_HEIGHT = 60
 const MAX_IDS = 100_000
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -150,6 +157,19 @@ export function editItem(talk: Talk, id: string, text: string): Talk {
   return { ...talk, items: talk.items.map((item) => (item.id === id ? { ...item, text, updatedAt: nextTime(item.updatedAt) } : item)) }
 }
 
+/** `null` lets the frame fit its content again. */
+export function resizeItem(talk: Talk, id: string, size: ItemSize | null): Talk {
+  return { ...talk, items: talk.items.map((item) => (item.id === id ? normalizeItem({ ...item, size: size ? clampSize(size) : undefined, updatedAt: nextTime(item.updatedAt) }) : item)) }
+}
+
+export function clampSize({ width, height }: ItemSize): ItemSize {
+  return { width: Math.round(Math.min(100, Math.max(MIN_WIDTH, width))), height: Math.round(Math.min(MAX_HEIGHT, Math.max(0, height)) * 10) / 10 }
+}
+
+export function sizeStyle(size: ItemSize | undefined): string | undefined {
+  return size && `width:${size.width}%;min-height:${size.height}em`
+}
+
 export function removeItem(talk: Talk, id: string): Talk {
   return { ...talk, items: talk.items.filter((item) => item.id !== id), removed: [...new Set([...talk.removed, id])].sort(compare) }
 }
@@ -196,8 +216,12 @@ function mergeTalk(a: Talk, b: Talk): Talk {
 function normalizeAsset(asset: Asset | null): Asset | null {
   return asset && { id: asset.id, mime: asset.mime, size: asset.size }
 }
-function normalizeItem({ id, kind, text, asset, order, publishedAt, updatedAt }: TalkItem): TalkItem {
-  return { id, kind, text, asset: normalizeAsset(asset), order, publishedAt, updatedAt }
+function normalizeSize(size: ItemSize | undefined): { size?: ItemSize } {
+  return size ? { size: { width: size.width, height: size.height } } : {}
+}
+/** `size` precedes `order` so that a tie with a version that dropped it keeps it. */
+function normalizeItem({ id, kind, text, asset, size, order, publishedAt, updatedAt }: TalkItem): TalkItem {
+  return { id, kind, text, asset: normalizeAsset(asset), ...normalizeSize(size), order, publishedAt, updatedAt }
 }
 export function normalizeTalk(talk: Talk): Talk {
   const { title, name, image, showName, showImage, updatedAt } = talk.meta
@@ -280,10 +304,17 @@ function asset(value: unknown, kind: ItemKind): Asset | null {
   if (size > MAX_ASSET_BYTES) fail('asset size')
   return { id: raw.id, mime, size }
 }
+function frame(value: unknown): { size?: ItemSize } {
+  if (value === undefined) return {}
+  const { width, height } = record(value)
+  if (typeof width !== 'number' || !(width >= MIN_WIDTH && width <= 100)) fail('width')
+  if (typeof height !== 'number' || !(height >= 0 && height <= MAX_HEIGHT)) fail('height')
+  return { size: { width, height } }
+}
 function content(raw: Record<string, unknown>) {
   const kind = raw.kind
   if (kind !== 'markdown' && kind !== 'image' && kind !== 'video') fail('kind')
-  return { id: identifier(raw.id), kind: kind as ItemKind, text: text(raw.text, MAX_TEXT), asset: asset(raw.asset, kind as ItemKind) }
+  return { id: identifier(raw.id), kind: kind as ItemKind, text: text(raw.text, MAX_TEXT), asset: asset(raw.asset, kind as ItemKind), ...frame(raw.size) }
 }
 const profileImage = (value: unknown) => (value === null ? null : asset(value, 'image'))
 
@@ -330,8 +361,8 @@ export function toPublic(talk: Talk): PublicTalk {
     status: talk.phase.status,
     name: showName ? name : '',
     image: showImage ? normalizeAsset(image) : null,
-    items: publishedItems(talk).map(({ id, kind, text, asset, publishedAt }) => (
-      { id, kind, text, asset: normalizeAsset(asset), publishedAt: publishedAt! }
+    items: publishedItems(talk).map(({ id, kind, text, asset, size, publishedAt }) => (
+      { id, kind, text, asset: normalizeAsset(asset), ...normalizeSize(size), publishedAt: publishedAt! }
     )),
   }
 }

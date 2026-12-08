@@ -3,7 +3,7 @@ import { getLocale, t } from '../../i18n'
 import { sanitizeFilename } from '../../lib/export/filename'
 import tokensCss from '../../styles/tokens.css?inline'
 import { escapeHtml, renderMarkdown } from './markdown'
-import { publicAssets } from './model'
+import { publicAssets, sizeStyle } from './model'
 import type { PublicTalk } from './model'
 import { getAsset } from './store'
 import timelineCss from './timeline.css?inline'
@@ -26,13 +26,13 @@ export async function exportHtml(talk: PublicTalk): Promise<void> {
     uris.set(id, await dataUri(new Blob([blob], { type: mime })))
   }
   const avatar = talk.image ? `<span class="ct-avatar"><img src="${uris.get(talk.image.id)}" alt=""></span>` : ''
-  const items = talk.items.map(({ kind, text, asset }) => {
+  const items = talk.items.map(({ kind, text, asset, size }) => {
     const src = asset && uris.get(asset.id)
     const media = !src ? ''
       : kind === 'image' ? `<div class="ct-media"><img src="${src}" alt="${escapeHtml(text || t('chat.image'))}"></div>`
         : `<video class="ct-media" src="${src}" controls playsinline preload="metadata"></video>`
     return `<li class="ct-item">${avatar}<div class="ct-message">${talk.name ? `<div class="ct-byline"><strong>${escapeHtml(talk.name)}</strong></div>` : ''}`
-      + `<div class="ct-bubble">${media}${text ? `<div class="ct-markdown">${renderMarkdown(text, { standalone: true })}</div>` : ''}</div></div></li>`
+      + `<div class="ct-bubble${size ? ` is-sized" style="${sizeStyle(size)}` : ''}">${media}${text ? `<div class="ct-markdown">${renderMarkdown(text, { standalone: true })}</div>` : ''}</div></div></li>`
   })
   const title = escapeHtml(talk.title)
   const html = `<!doctype html>

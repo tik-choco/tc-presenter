@@ -351,6 +351,8 @@ const ja = {
   'chat.prepareCount': '{count} 件を準備に追加',
   'chat.inlineHint': 'ほかの場所をクリックすると保存・Esc で取り消し',
   'chat.drag': 'ドラッグして並べ替え',
+  'chat.resize': 'ドラッグして枠のサイズを変更（矢印キーも使えます）',
+  'chat.resizeReset': '枠のサイズを自動に戻す',
   'chat.insertBelow': '下に追加',
   'chat.sentHeading': '送信済み（{count}）',
   'chat.dropHint': '画像や動画を、一覧の好きな位置にドロップできます',

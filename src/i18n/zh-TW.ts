@@ -338,6 +338,8 @@ const zhTW = {
   'chat.prepareCount': '將 {count} 則加入準備',
   'chat.inlineHint': '點按其他位置即儲存 · 按 Esc 取消',
   'chat.drag': '拖曳以重新排序',
+  'chat.resize': '拖曳以調整外框大小（也可使用方向鍵）',
+  'chat.resizeReset': '恢復自動外框大小',
   'chat.insertBelow': '在下方新增',
   'chat.sentHeading': '已傳送（{count}）',
   'chat.dropHint': '可將圖片或影片拖放到清單中的任意位置',

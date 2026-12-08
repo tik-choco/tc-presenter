@@ -76,6 +76,22 @@ test('items are sent in prepared order and stay in sending order', () => {
   assert.deepEqual(m.publishedItems(m.mergeState(state(restored), state(talk)).talks[0]).map((item) => item.text), ['one', 'three', 'a', 'b', 'two'])
 })
 
+test('the size of a frame is kept, shared and can be reset', () => {
+  const base = talkWith('one')
+  const { id } = base.items[0]
+  const sized = m.resizeItem(base, id, { width: 250, height: 4.26 })
+  assert.deepEqual(sized.items[0].size, { width: 100, height: 4.3 })
+  assert.deepEqual(m.parseState(JSON.parse(JSON.stringify(state(sized)))), state(sized))
+  const { size, ...dropped } = sized.items[0]
+  assert.deepEqual(converge(state(sized), state({ ...sized, items: [dropped] })).talks[0].items[0].size, size)
+  const shown = m.toPublic(m.publishItem(m.editItem(sized, id, 'edited'), id))
+  assert.deepEqual(shown.items[0].size, size)
+  assert.deepEqual(m.parsePublic(structuredClone(shown)), shown)
+  assert.throws(() => m.parsePublic({ ...shown, items: [{ ...shown.items[0], size: { width: '50%;color:red', height: 0 } }] }))
+  const [reset] = converge(state(m.resizeItem(sized, id, null)), state(sized)).talks
+  assert.ok(!('size' in reset.items[0]))
+})
+
 test('vault data round-trips and malformed data is rejected', () => {
   const talk = m.setMeta(m.addItems(talkWith('one'), [{ kind: 'image', text: '', asset: image }], { publish: true }), { image })
   const valid = state(talk)

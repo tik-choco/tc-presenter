@@ -353,6 +353,8 @@ const en = {
   'chat.prepareCount': 'Prepare {count} messages',
   'chat.inlineHint': 'Saved when you click elsewhere · Esc to cancel',
   'chat.drag': 'Drag to reorder',
+  'chat.resize': 'Drag to resize the frame (arrow keys work too)',
+  'chat.resizeReset': 'Fit the frame to its content',
   'chat.insertBelow': 'Add below',
   'chat.sentHeading': 'Sent ({count})',
   'chat.dropHint': 'Drop images or videos anywhere in this list',

@@ -4,6 +4,7 @@ import { memo } from 'preact/compat'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { t } from '../../i18n'
 import { renderMarkdown } from './markdown'
+import { sizeStyle } from './model'
 import type { Asset, ItemKind, PublicTalk } from './model'
 import { getAsset, subscribe } from './store'
 import './timeline.css'
@@ -120,7 +121,7 @@ export function Timeline({ talk, empty }: TimelineProps) {
               {talk.image && <Avatar image={talk.image} />}
               <div class="ct-message">
                 {talk.name && <div class="ct-byline"><strong>{talk.name}</strong></div>}
-                <div class="ct-bubble"><ItemContent kind={item.kind} text={item.text} asset={item.asset} /></div>
+                <div class={`ct-bubble${item.size ? ' is-sized' : ''}`} style={sizeStyle(item.size)}><ItemContent kind={item.kind} text={item.text} asset={item.asset} /></div>
               </div>
             </li>
           ))}
