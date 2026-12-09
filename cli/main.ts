@@ -6,7 +6,6 @@ import { AI_HELP } from './ai'
 import { BROWSER_HELP } from './browser'
 import { flag, printable, string } from './command'
 import type { Command, Values } from './command'
-import { DECK_HELP, deckCommands } from './decks'
 import { GENERATE_HELP, generateCommands } from './generate'
 import { MCP_HELP, mcpCommands } from './mcp'
 import { PRESENT_HELP, presentCommands } from './present'
@@ -14,13 +13,13 @@ import { NETWORK_HELP, networkCommands } from './network'
 import { openStore } from './store'
 import { TALK_HELP, talkCommands } from './talks'
 
-const commands: Record<string, Command> = { ...talkCommands, ...presentCommands, ...networkCommands, ...deckCommands, ...generateCommands, ...mcpCommands }
+const commands: Record<string, Command> = { ...talkCommands, ...presentCommands, ...networkCommands, ...generateCommands, ...mcpCommands }
 
 const HELP = `Usage: tc-presenter <command> [options]
 
-${[TALK_HELP, PRESENT_HELP, NETWORK_HELP, DECK_HELP, GENERATE_HELP, AI_HELP, MCP_HELP].join('\n\n')}
+${[TALK_HELP, PRESENT_HELP, NETWORK_HELP, GENERATE_HELP, AI_HELP, MCP_HELP].join('\n\n')}
 
-<talk> and <message> are ids, or their first 4 or more characters.
+<talk> and <item> are ids, or their first 4 or more characters. <item> can also be the number that get shows.
 Pass - instead of a Markdown file to read standard input.
 ${BROWSER_HELP}
 

@@ -42,7 +42,7 @@ export function createBlankDeck(): Deck {
  * types.ts's Slide.blocks doc) — adding the first image block would silently
  * switch that slide to block-rendering and drop its existing bullets/visual.
  * Carries them over as equivalent blocks so the switch is lossless. */
-export function bodyToBlocks(slide: Slide): PositionedBlock[] {
+export function bodyToBlocks(slide: Pick<Slide, 'body' | 'visual'>): PositionedBlock[] {
   const blocks: PositionedBlock[] = []
   for (const paragraph of slide.body.paragraphs) blocks.push({ kind: 'paragraph', text: paragraph })
   if (slide.body.bullets.length > 0) blocks.push({ kind: 'bulletList', bullets: slide.body.bullets })

@@ -27,7 +27,7 @@ import { FileDown, FileText, Film, ImagePlus, Trash2 } from 'lucide-preact'
 import './editor.css'
 import { t } from '../../i18n'
 import { bodyToBlocks, createBlankDeck, createBlankSlide } from '../../lib/blankDeck'
-import { deleteDeck, listDecks, loadDeck, saveDeck } from '../../lib/kv'
+import { deleteDeck, listDecks, loadDeck, saveDeck, subscribeDecks } from '../../lib/kv'
 import { emptyLlmConfig, loadLlmConfig, needsGenerationModel, subscribeLlmConfig, type SharedLlmConfigV1 } from '../../lib/llmConfig'
 import {
   cancelGenerateJob,
@@ -37,7 +37,9 @@ import {
   type GenerateJob,
 } from '../../lib/generateJobs'
 import { enqueueExportJob } from '../../lib/exportJobs'
-import { deleteImageAsset, getCachedImageAsset, getImageAsset, putImageAsset } from '../../lib/imageStore'
+import { putImageAsset } from '../../lib/imageStore'
+import { useImageAsset } from '../../hooks/useImageAsset'
+import { SharePanel } from '../chat/SharePanel'
 import { describeImage } from '../../lib/imageDescribe'
 import SlideView from '../../components/slides/SlideView'
 import { DECK_THEME_PRESETS } from './deckThemePresets'
@@ -256,27 +258,7 @@ interface ImageBlockEditorProps {
 }
 
 function ImageBlockEditor({ block, describing, onChange, onDelete }: ImageBlockEditorProps) {
-  const [dataUri, setDataUri] = useState<string | null>(block.assetId ? getCachedImageAsset(block.assetId) : null)
-
-  useEffect(() => {
-    const assetId = block.assetId
-    if (!assetId) {
-      setDataUri(null)
-      return
-    }
-    const cached = getCachedImageAsset(assetId)
-    if (cached) {
-      setDataUri(cached)
-      return
-    }
-    let cancelled = false
-    getImageAsset(assetId).then((uri) => {
-      if (!cancelled) setDataUri(uri)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [block.assetId])
+  const dataUri = useImageAsset(block.assetId)
 
   return (
     <div class="edt-image-block">
@@ -370,8 +352,6 @@ function ImageBlocksField({ slide, deckLang, onChange, onDescribed }: ImageBlock
   }
 
   function handleBlockDelete(index: number) {
-    const target = blocks[index]
-    if (target?.kind === 'imageRef' && target.assetId) void deleteImageAsset(target.assetId)
     onChange({ blocks: blocks.filter((_, i) => i !== index) })
   }
 
@@ -722,6 +702,9 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
     return unsubscribe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck])
+
+  // Decks also change through MistVault, AI agents and other tabs.
+  useEffect(() => subscribeDecks(refreshDecks), [])
 
   function refreshDecks() {
     setDecks(listDecks())
@@ -1295,6 +1278,7 @@ export default function EditorTab({ deck, onDeckChange, sources, creating, setCr
               )}
             </div>
           </div>
+          <SharePanel talkId={deck.id} />
         </div>
       )}
 

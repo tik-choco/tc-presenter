@@ -1,4 +1,4 @@
-// The CLI's library of talks: the counterpart of features/chat/store.ts, with
+// The CLI's library of presentations: the counterpart of features/chat/store.ts, with
 // the same records in SQLite instead of IndexedDB. Every edit is one
 // transaction, so commands that run at the same time keep each other's edits.
 import { mkdirSync } from 'node:fs'
@@ -7,15 +7,13 @@ import { DatabaseSync } from 'node:sqlite'
 import { mergeState, parseState, talkAssets } from '../src/features/chat/model'
 import type { Asset, Talk, TalkState } from '../src/features/chat/model'
 import type { Deck } from '../src/types'
+import { upgradeDeck } from './legacy'
 
 export interface AssetBytes { asset: Asset; bytes: Uint8Array }
 
-export const deckImages = (deck: Deck): string[] => (
-  deck.slides.flatMap((slide) => slide.blocks ?? []).flatMap((block) => (block.kind === 'imageRef' && block.assetId ? [block.assetId] : [])))
-
 export type Store = ReturnType<typeof openStore>
 
-const VERSION = 2
+const VERSION = 3
 
 export function openStore(dir: string) {
   // Prepared messages are private until they are sent.
@@ -35,18 +33,25 @@ export function openStore(dir: string) {
     }
   }
 
+  const getAsset = (id: string) => db.prepare('SELECT bytes FROM assets WHERE id = ?').get(id)?.bytes as Uint8Array | undefined
   const version = () => Number(db.prepare('PRAGMA user_version').get()!.user_version)
   try {
     if (version() < VERSION) {
-      transact(() => db.exec(`
-        CREATE TABLE IF NOT EXISTS talks (id TEXT PRIMARY KEY, json TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS deleted (id TEXT PRIMARY KEY);
-        CREATE TABLE IF NOT EXISTS assets (id TEXT PRIMARY KEY, bytes BLOB NOT NULL);
-        CREATE TABLE IF NOT EXISTS decks (id TEXT PRIMARY KEY, json TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, json TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-        PRAGMA user_version = ${VERSION};
-      `))
+      transact(() => {
+        // Another command may have been faster.
+        if (version() >= VERSION) return
+        const decks = version() === 2 ? db.prepare('SELECT json FROM decks').all() : []
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS talks (id TEXT PRIMARY KEY, json TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS deleted (id TEXT PRIMARY KEY);
+          CREATE TABLE IF NOT EXISTS assets (id TEXT PRIMARY KEY, bytes BLOB NOT NULL);
+          DROP TABLE IF EXISTS decks;
+          CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, json TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+          PRAGMA user_version = ${VERSION};
+        `)
+        for (const { json } of decks) putTalk(upgradeDeck(JSON.parse(String(json)) as Deck, getAsset))
+      })
     }
     if (version() !== VERSION) throw new Error('This library was made by a newer version of tc-presenter')
   } catch (error) {
@@ -69,10 +74,8 @@ export function openStore(dir: string) {
     for (const { asset, bytes } of files) db.prepare('INSERT OR IGNORE INTO assets (id, bytes) VALUES (?, ?)').run(asset.id, bytes)
   }
 
-  const listDecks = (): Deck[] => db.prepare('SELECT json FROM decks').all().map((row) => JSON.parse(String(row.json)) as Deck)
-
   function collectAssets(): void {
-    const used = new Set([...readState().talks.flatMap(talkAssets).map((asset) => asset.id), ...listDecks().flatMap(deckImages)])
+    const used = new Set(readState().talks.flatMap(talkAssets).map((asset) => asset.id))
     for (const { id } of db.prepare('SELECT id FROM assets').all()) {
       if (!used.has(String(id))) db.prepare('DELETE FROM assets WHERE id = ?').run(id)
     }
@@ -141,17 +144,7 @@ export function openStore(dir: string) {
       return merged
     }),
 
-    getAsset: (id: string): Uint8Array | undefined => db.prepare('SELECT bytes FROM assets WHERE id = ?').get(id)?.bytes as Uint8Array | undefined,
-
-    listDecks,
-    /** Reads and writes in one transaction; returning null deletes the deck. */
-    updateDeck: (id: string, edit: (current: Deck | undefined) => Deck | null, files: AssetBytes[] = []): void => transact(() => {
-      const next = edit(listDecks().find((deck) => deck.id === id))
-      if (next) db.prepare('INSERT OR REPLACE INTO decks (id, json) VALUES (?, ?)').run(id, JSON.stringify(next))
-      else db.prepare('DELETE FROM decks WHERE id = ?').run(id)
-      putAssets(files)
-      collectAssets()
-    }),
+    getAsset,
 
     hasAsset: (id: string): boolean => !!db.prepare('SELECT 1 FROM assets WHERE id = ?').get(id),
     putAsset: (file: AssetBytes): void => transact(() => putAssets([file])),

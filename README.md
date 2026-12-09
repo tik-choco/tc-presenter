@@ -32,40 +32,52 @@ The **Chat** tab presents a timeline instead of slides. Prepare Markdown message
 
 - **Editing** — paste a Markdown script into the message field; while "One message per sentence" is on, it becomes one message per sentence or line, and headings, list items, tables, code, formulas and quotes stay whole. Click a message to edit it, drag to reorder, and drop images or videos where you want them. Drag the bottom-right corner of a message to resize its frame. Deletions can be undone right afterwards.
 - **Presenting** — "Start presenting" opens the audience window and turns the app into a presenter view with the next item, so you can reveal messages one by one. The keys above work in both windows.
-- **AI agents (MCP)** — pair this site with your own mistl in Settings, and an AI agent can create presentations and add, edit or delete messages that have not been sent (`list`, `get`, `create`, `add`, `add_media`, `edit`, `delete`). The app must be open and asks you to approve every change. Agents cannot send anything to the audience.
+- **AI agents (MCP)** — pair this site with your own mistl in Settings, and an AI agent can create presentations, as a chat or as slides, and add, edit or delete what the audience has not seen (`list`, `get`, `create`, `add`, `add_media`, `edit`, `delete`). The app must be open and asks you to approve every change. Agents cannot show anything to the audience.
 - **Audience** — "Create link" lets people follow on their own devices over mistlib (P2P). The view follows new items until the reader scrolls back, and "Jump to latest" resumes following. Only sent items and visible profile details are shared. They are encrypted with a key in the link's fragment, and updates are signed by the presenter. Anyone with the link can read the talk, as long as the presenter's app or another viewer who has it is online. "Audience window" mirrors the talk in a second window of the same browser, without the network.
 - **Afterwards** — an ended talk stays readable in the app, through the same link, in each viewer's browser, and as a self-contained file via "Save as HTML".
-- **Storage** — talks are kept in IndexedDB. Turn on MistVault in Settings to keep an encrypted backup on your own mistl node and sync talks between devices. Files can be up to about 32 MB each. Slide decks are not part of the vault.
+- **Storage** — talks are kept in IndexedDB. Turn on MistVault in Settings to keep an encrypted backup on your own mistl node and sync talks between devices. Files can be up to about 32 MB each. Slide decks are stored, synced and shared in the same way: create their link in the Editor or on the Present tab, and the audience follows the player without seeing the speaker notes. Once this version has synced, older versions can no longer read the vault, so update the app on all devices.
 
 ## Command line
 
-Chat-style presentations and slide decks can also be made from a terminal, and chat-style ones presented and shared from there. Node.js 22.16 or later is required.
+The command line works with the same presentations as the app, as a chat or as slides: create, edit, present, share and sync them without a window. Node.js 22.16 or later is required.
 
 ```bash
 npm ci && npm run build:cli && npm link   # adds the tc-presenter command
 
 tc-presenter create "My talk" script.md
-tc-presenter list
+tc-presenter create "My talk" slides.md --slides   # slides; <!-- comments --> are speaker notes
 tc-presenter get <talk>
-tc-presenter add <talk> more.md --before <message>
+tc-presenter add <talk> more.md --before 2
 tc-presenter add-media <talk> photo.png --caption "Caption"
-tc-presenter export <talk> talk.json
-tc-presenter import talk.json
+tc-presenter present <talk>
 ```
 
-`edit`, `move`, `delete`, `set` and `delete-talk` change what is there; `tc-presenter --help` lists everything. Scripts are split into messages as in the app, `-` reads standard input, and `--json` prints the same fields as the MCP tools.
+`edit`, `move`, `delete`, `set` and `delete-talk` change what is there; `tc-presenter --help` lists everything. Messages and slides are named by their number or id. Scripts are split into messages as in the app; for slides, `#` and `##` headings and `---` start a new one, and a slide can also be edited as the JSON that `get --json` prints. `-` reads standard input, and `--json` prints the same fields as the MCP tools.
 
-The CLI keeps its own library in the user's data directory (`~/.local/share/tc-presenter` on Linux); choose another with `--dir` or `TC_PRESENTER_DIR`. An exported file contains the presentation with its images and videos, unencrypted. Importing it where the presentation already exists merges both, and the newer edit of each message wins.
+The CLI keeps its own library in the user's data directory (`~/.local/share/tc-presenter` on Linux); choose another with `--dir` or `TC_PRESENTER_DIR`. An exported file contains the presentation with its images and videos, unencrypted. Importing it where the presentation already exists merges both, and the newer edit of each message or slide wins.
 
-- **Presenting** — `preview` shows every message in a browser on this machine and follows your edits. `present` shows only what was sent, and the arrow keys in the terminal send and take back. `next`, `back`, `end` and `resume` do the same one step at a time; `html` and `pdf` save the result.
-- **Sharing** — `share` prints an audience link for the app and serves it until Ctrl+C; `present --share` does both. `receive` saves a shared presentation as a web page.
-- **MistVault** — connects the CLI's presentations to the app. Run `vault import -` with the code from the app's settings (or `vault enable` and `vault code` to start here), then `vault sync`, or `vault sync --watch`. Your mistl node has to be online.
-- **Slide decks** — `deck create "Title" slides.md` makes slides from Markdown: `#` and `##` headings and `---` start a slide, and `<!-- comments -->` are speaker notes. `deck export` writes PDF, PPTX, PNG, silent MP4, or JSON for `deck import`. Decks stay in the CLI: neither the vault nor the app can load them. `preview`, `present` and `share` are for chat-style presentations.
-- **AI** — `generate "Title" source.md` writes a chat-style presentation, `deck generate source.md` a deck, and `deck evaluate` scores one (`--judge`, `--vision`). They use mistl's API (`mistl ai serve start`) or any OpenAI-compatible one in `TC_PRESENTER_AI_URL`, with `TC_PRESENTER_AI_MODEL` and `TC_PRESENTER_AI_KEY`. Your sources and slides are sent there.
-- **AI agents (MCP)** — register the command `tc-presenter mcp` in an MCP client to offer the same tools as the app, for the CLI's chat-style presentations. Unlike the app, the CLI does not ask before changes; that is up to the client.
-- **TC Streaming** — `present <talk> --subtitles --avatar` passes sent messages to a TC Streaming state server on this machine, as text without voice.
+- **Presenting** — `preview` serves a page with everything in it that follows your edits. `present` serves only what was shown, and the arrow keys in the terminal go on and back. `next`, `back`, `end`, `resume` and `restart` do the same one step at a time, also while `present` is running.
+- **Presenting by itself** — `present --auto` starts when its page is opened (`--now`: at once), shows everything for as long as it takes, ends the presentation and exits. `--speak` reads messages and speaker notes aloud in the page with the API described under AI (`--voice`, `--speech-model`). A normal browser window stays silent until you click in it.
+- **Files** — `export` writes JSON for `import`, HTML (chat), PDF, PPTX, PNG or silent MP4 (slides), by the extension of the file. `--sent` leaves out what was not shown yet.
+- **Sharing** — `share` prints an audience link for the app and serves it until Ctrl+C; `present --share` does both. `receive` prints a presentation that someone shares, or saves it in one of the formats above.
+- **MistVault** — syncs the CLI's presentations with the app. Run `vault import -` with the code from the app's settings (or `vault enable` and `vault code` to start here), then `vault sync`, or `vault sync --watch`. Your mistl node has to be online.
+- **AI** — `generate "Title" source.md` writes a chat and, with `--slides`, slides; `evaluate` scores slides (`--judge`, `--vision`). They use mistl's API (`mistl ai serve start`) or any OpenAI-compatible one in `TC_PRESENTER_AI_URL`, with `TC_PRESENTER_AI_MODEL` and `TC_PRESENTER_AI_KEY`. Your sources, slides and spoken texts are sent there.
+- **AI agents (MCP)** — register the command `tc-presenter mcp` in an MCP client to offer the same tools as the app, for the CLI's presentations. Unlike the app, the CLI does not ask before changes; that is up to the client.
+- **TC Streaming** — its page is a source like any other, with picture and sound. `--subtitles` also passes every spoken line to TC Streaming, and `--avatar` lets its avatar speak instead of the page. This records a presentation without a screen:
 
-`pdf`, `share`, `receive`, `vault sync`, `deck evaluate --vision` and the PDF, PPTX, PNG and video exports run an installed Chrome, Edge or Chromium in the background. Set `TC_PRESENTER_BROWSER` to the path of another one, or install one with `npx playwright-core install chromium`.
+```bash
+tc-streaming start
+tc-presenter present <talk> --auto --speak --subtitles --port 4000 & presenter=$!
+tc-streaming source add web talk http://127.0.0.1:4000/
+tc-streaming source add overlay subtitle subtitle
+tc-streaming output start record talk.mp4
+wait $presenter
+tc-streaming output stop record
+```
+
+`share`, `receive`, `vault sync`, `evaluate --vision` and all exports but JSON and HTML run an installed Chrome, Edge or Chromium in the background. Set `TC_PRESENTER_BROWSER` to the path of another one, or install one with `npx playwright-core install chromium`.
+
+`npm run test:e2e` checks the built app and the CLI together over P2P, and with MISTL (`MISTL_BIN`) and TC Streaming (`TC_STREAMING_CLI`) where they are available. It stays on this machine.
 
 ## AI settings
 
@@ -119,14 +131,14 @@ Editor exposes planning and slide-generation model overrides and parallel slide 
 ## Project layout
 
 ```
-cli/                      command line interface, shares features/chat's model
+cli/                      command line interface on the same presentations
 src/
   app.tsx                 tab shell + top-level sources/deck state
   features/sources/       source collection (manual + tc-news bus)
   features/generate/      generateDeck pipeline (pure service)
   features/editor/        deck/slide editor, wraps generate + evaluator
   features/present/       auto-narrated slide player
-  features/chat/          chat-style talks, audience sharing, HTML export
+  features/chat/          presentations of both formats (model, storage, sharing), chat UI
   features/settings/      LLM/TTS/network/theme/locale settings
   lib/                    evaluator, llm/tts clients, shared-bus/llm-config
                            (vendored, shared across tik-choco apps), kv storage

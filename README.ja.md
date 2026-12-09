@@ -32,40 +32,52 @@ LLM を設定する前でも、ソース、エディター、プレゼンテー�
 
 - **編集**：Markdown の原稿を入力欄に貼ると、「一文ずつ分ける」がオンの間は一文または一行ごとのメッセージに分かれます。見出し、箇条書きの項目、表、コード、数式、引用は、それぞれ一つのメッセージになります。メッセージはクリックで編集、ドラッグで並べ替えができ、画像や動画は入れたい位置にドロップできます。枠の右下の角をドラッグすると、枠のサイズをメッセージごとに変えられます。削除は直後に元へ戻せます。
 - **発表**：「発表を開始」を押すと聴衆用ウィンドウが開き、アプリは次の内容が見える発表者ツールに切り替わります。メッセージは一つずつ追加でき、上記のキーはどちらのウィンドウでも使えます。
-- **AI エージェント（MCP）**：設定でこのサイトを自分の mistl とペアリングすると、AI エージェントが発表の作成と、送信前のメッセージの追加・編集・削除を行えます（`list`、`get`、`create`、`add`、`add_media`、`edit`、`delete`）。アプリを開いておく必要があり、変更のたびに承認を求めます。聴衆への送信はエージェントからはできません。
+- **AI エージェント（MCP）**：設定でこのサイトを自分の mistl とペアリングすると、AI エージェントがチャット形式やスライド形式の発表を作成し、聴衆にまだ見せていない内容を追加・編集・削除できます（`list`、`get`、`create`、`add`、`add_media`、`edit`、`delete`）。アプリを開いておく必要があり、変更のたびに承認を求めます。聴衆に見せる操作はエージェントからはできません。
 - **聴衆**：「リンクを作成」で、聴衆が自分の端末から mistlib（P2P）経由で閲覧できます。新しい内容に自動で追従し、さかのぼると追従が止まり、「最新へ移動」で再開します。共有されるのは、送信済みの内容と表示中のプロフィールだけです。内容はリンクのフラグメントに含まれる鍵で暗号化され、更新には発表者の署名が付きます。リンクを知っている人は誰でも閲覧できますが、発表者のアプリか、受信済みの閲覧者がオンラインである必要があります。「聴衆用ウィンドウ」は、通信せずに同じブラウザーの別ウィンドウへ発表を映します。
 - **終了後**：アプリ内、同じリンク、閲覧した人のブラウザーで引き続き読めます。「HTML で保存」で、単体で開けるファイルにもできます。
-- **保存**：発表は IndexedDB に保存されます。設定で MistVault を有効にすると、自分の mistl ノードに暗号化してバックアップし、端末間で同期できます。ファイルは 1 件あたり約 32 MB までです。スライドのデッキは保管庫の対象外です。
+- **保存**：発表は IndexedDB に保存されます。設定で MistVault を有効にすると、自分の mistl ノードに暗号化してバックアップし、端末間で同期できます。ファイルは 1 件あたり約 32 MB までです。スライドのデッキも同じように保存、同期、共有されます。リンクはエディターか「発表」タブで作成でき、聴衆の画面はプレイヤーに追従します。発表者ノートは聴衆に送られません。この版で一度同期すると、古い版のアプリは保管庫を読めなくなるため、すべての端末でアプリを更新してください。
 
 ## コマンドライン（CLI）
 
-チャット形式の発表とスライドのデッキは、ターミナルからも作成できます。チャット形式なら、発表と共有もできます。Node.js 22.16 以降が必要です。
+CLI は、アプリと同じ発表をチャット形式でもスライド形式でも扱えます。画面を開かずに、作成、編集、発表、共有、同期ができます。Node.js 22.16 以降が必要です。
 
 ```bash
 npm ci && npm run build:cli && npm link   # tc-presenter コマンドを追加
 
 tc-presenter create "発表のタイトル" script.md
-tc-presenter list
+tc-presenter create "発表のタイトル" slides.md --slides   # スライド。<!-- コメント --> は発表者ノート
 tc-presenter get <talk>
-tc-presenter add <talk> more.md --before <message>
+tc-presenter add <talk> more.md --before 2
 tc-presenter add-media <talk> photo.png --caption "説明"
-tc-presenter export <talk> talk.json
-tc-presenter import talk.json
+tc-presenter present <talk>
 ```
 
-変更には `edit`、`move`、`delete`、`set`、`delete-talk` を使います。すべてのコマンドは `tc-presenter --help` で確認できます。原稿はアプリと同じ規則でメッセージに分割されます。`-` を指定すると標準入力から読み込み、`--json` を付けると MCP ツールと同じ項目名の JSON を出力します。
+変更には `edit`、`move`、`delete`、`set`、`delete-talk` を使います。すべてのコマンドは `tc-presenter --help` で確認できます。メッセージとスライドは、番号か ID で指定します。原稿はアプリと同じ規則でメッセージに分割されます。スライドは `#` と `##` の見出し、`---` で区切られ、`get --json` が出力する JSON でも編集できます。`-` を指定すると標準入力から読み込み、`--json` を付けると MCP ツールと同じ項目名の JSON を出力します。
 
-CLI の発表は、ユーザーのデータ用ディレクトリ（Linux では `~/.local/share/tc-presenter`）に保存されます。場所は `--dir` または `TC_PRESENTER_DIR` で変更できます。`export` したファイルには、発表と画像・動画が暗号化されずに含まれます。同じ発表がある場所で `import` すると両方を統合し、メッセージごとに新しい編集を残します。
+CLI の発表は、ユーザーのデータ用ディレクトリ（Linux では `~/.local/share/tc-presenter`）に保存されます。場所は `--dir` または `TC_PRESENTER_DIR` で変更できます。`export` したファイルには、発表と画像・動画が暗号化されずに含まれます。同じ発表がある場所で `import` すると両方を統合し、メッセージやスライドごとに新しい編集を残します。
 
-- **発表**：`preview` は、すべてのメッセージをこの端末のブラウザーに表示し、編集に追従します。`present` は送信済みの内容だけを表示し、ターミナルの矢印キーで送信と取り消しができます。`next`、`back`、`end`、`resume` で一つずつ操作することもでき、結果は `html` と `pdf` で保存できます。
-- **共有**：`share` はアプリで開ける聴衆用リンクを表示し、Ctrl+C を押すまで共有します。`present --share` なら発表と同時に共有できます。`receive` は、共有された発表をウェブページとして保存します。
+- **発表**：`preview` は、すべての内容が見えて編集に追従するページを開きます。`present` は見せた内容だけのページを開き、ターミナルの矢印キーで進めたり戻したりできます。`next`、`back`、`end`、`resume`、`restart` で一つずつ操作することもでき、`present` の実行中にも使えます。
+- **自動での発表**：`present --auto` は、ページが開かれたとき（`--now` ならすぐ）に始まり、それぞれに必要な時間だけ表示し、発表を終了してコマンドも終わります。`--speak` を付けると、メッセージと発表者ノートをページで読み上げます。音声は下の「AI」の API で作ります（`--voice`、`--speech-model`）。通常のブラウザーでは、ページを一度クリックするまで音が出ません。
+- **ファイル**：`export` は、拡張子に応じて `import` 用の JSON、HTML（チャット形式）、PDF、PPTX・PNG・音声なしの MP4（スライド形式）を書き出します。`--sent` を付けると、まだ見せていない内容を除きます。
+- **共有**：`share` はアプリで開ける聴衆用リンクを表示し、Ctrl+C を押すまで共有します。`present --share` なら発表と同時に共有できます。`receive` は、共有された発表を表示するか、上記の形式で保存します。
 - **MistVault**：CLI の発表をアプリと同期します。アプリの設定にあるコードを `vault import -` で読み込み（CLI から始める場合は `vault enable` と `vault code`）、`vault sync` または `vault sync --watch` を実行します。自分の mistl ノードがオンラインである必要があります。
-- **スライド**：`deck create "タイトル" slides.md` で、Markdown からスライドを作ります。`#` と `##` の見出し、`---` が新しいスライドの始まりになり、`<!-- コメント -->` は発表者ノートになります。`deck export` は PDF、PPTX、PNG、音声なしの MP4、`deck import` 用の JSON を書き出します。デッキは CLI の中だけで扱い、保管庫やアプリには読み込めません。`preview`、`present`、`share` はチャット形式の発表用です。
-- **AI**：`generate "タイトル" source.md` はチャット形式の発表を、`deck generate source.md` はデッキを作ります。`deck evaluate` はデッキを採点します（`--judge`、`--vision`）。接続先は mistl の API（`mistl ai serve start`）か、`TC_PRESENTER_AI_URL` に指定した OpenAI 互換の API で、`TC_PRESENTER_AI_MODEL` と `TC_PRESENTER_AI_KEY` も使えます。資料とスライドの内容は、その接続先に送られます。
-- **AI エージェント（MCP）**：MCP クライアントに `tc-presenter mcp` コマンドを登録すると、CLI のチャット形式の発表に対して、アプリと同じツールを使えます。アプリと違い、CLI は変更前に承認を求めません。承認の有無はクライアントの設定によります。
-- **TC Streaming**：`present <talk> --subtitles --avatar` は、送信した内容を、この端末で動いている TC Streaming の状態サーバーに渡します。渡すのは文字だけで、音声は付きません。
+- **AI**：`generate "タイトル" source.md` はチャット形式の発表を、`--slides` を付けるとスライドを作ります。`evaluate` はスライドを採点します（`--judge`、`--vision`）。接続先は mistl の API（`mistl ai serve start`）か、`TC_PRESENTER_AI_URL` に指定した OpenAI 互換の API で、`TC_PRESENTER_AI_MODEL` と `TC_PRESENTER_AI_KEY` も使えます。資料、スライド、読み上げる文章は、その接続先に送られます。
+- **AI エージェント（MCP）**：MCP クライアントに `tc-presenter mcp` コマンドを登録すると、CLI の発表に対して、アプリと同じツールを使えます。アプリと違い、CLI は変更前に承認を求めません。承認の有無はクライアントの設定によります。
+- **TC Streaming**：発表のページを、映像と音声を持つ入力として取り込めます。`--subtitles` は読み上げる文を字幕として渡し、`--avatar` はページの代わりにアバターに話させます。次の例は、画面のない環境で発表を録画します。
 
-`pdf`、`share`、`receive`、`vault sync`、`deck evaluate --vision` と、PDF・PPTX・PNG・動画の書き出しは、インストール済みの Chrome、Edge、Chromium を裏で動かします。別のブラウザーは `TC_PRESENTER_BROWSER` にパスを指定します。ない場合は `npx playwright-core install chromium` でインストールできます。
+```bash
+tc-streaming start
+tc-presenter present <talk> --auto --speak --subtitles --port 4000 & presenter=$!
+tc-streaming source add web talk http://127.0.0.1:4000/
+tc-streaming source add overlay subtitle subtitle
+tc-streaming output start record talk.mp4
+wait $presenter
+tc-streaming output stop record
+```
+
+`share`、`receive`、`vault sync`、`evaluate --vision` と、JSON・HTML 以外の書き出しは、インストール済みの Chrome、Edge、Chromium を裏で動かします。別のブラウザーは `TC_PRESENTER_BROWSER` にパスを指定します。ない場合は `npx playwright-core install chromium` でインストールできます。
+
+`npm run test:e2e` は、ビルドしたアプリと CLI を P2P でつないで確かめます。MISTL（`MISTL_BIN`）と TC Streaming（`TC_STREAMING_CLI`）があれば、それらとの連携も確かめます。通信はこの端末の中だけで行います。
 
 ## AI 設定
 

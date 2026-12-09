@@ -1,17 +1,18 @@
 import { makeProfileImage } from '@tik-choco/mistseed/profile/image'
-import { ArrowLeft, Copy, Download, Maximize, MonitorPlay, Play, Square, X } from 'lucide-preact'
+import { ArrowLeft, Download, Maximize, MonitorPlay, Play, Square, X } from 'lucide-preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { t } from '../../i18n'
 import { Composer, hasFiles } from './Composer'
 import { readFile } from './files'
-import { IMAGE_TYPES, MAX_NAME, MAX_TITLE, addItems, linkHash, preparedItems, publishItem, removeItem, restoreItem, setMeta, setStatus, toPublic } from './model'
+import { IMAGE_TYPES, MAX_NAME, MAX_TITLE, addItems, preparedItems, publishItem, removeItem, restoreItem, setMeta, setStatus, toPublic } from './model'
 import type { Talk, TalkItem } from './model'
 import { PresenterTool } from './PresenterTool'
 import { sendNext, takeBack, useSendKeys } from './sendKeys'
 import type { Steps } from './sendKeys'
-import { audienceUrl, shareStatus, startSharing, stopSharing, subscribeShareStatus } from './share'
+import { audienceUrl } from './share'
+import { SharePanel } from './SharePanel'
 import { getAsset, updateTalk } from './store'
-import type { AssetData, Share } from './store'
+import type { AssetData } from './store'
 import { TalkEditor } from './TalkEditor'
 import { Avatar, Timeline } from './Timeline'
 import type { Undoable } from './useUndo'
@@ -19,9 +20,9 @@ import type { Undoable } from './useUndo'
 const VIEW_WINDOW = 'tc-presenter-talk-view'
 export const localViewHash = (talkId: string) => `#talk-view=${talkId}`
 
-interface TalkScreenProps { talk: Talk; share: Share | undefined; onBack: () => void; offerUndo: (action: Undoable) => void; onError: (error: unknown) => void }
+interface TalkScreenProps { talk: Talk; onBack: () => void; offerUndo: (action: Undoable) => void; onError: (error: unknown) => void }
 
-export function TalkScreen({ talk, share, onBack, offerUndo, onError }: TalkScreenProps) {
+export function TalkScreen({ talk, onBack, offerUndo, onError }: TalkScreenProps) {
   const [mode, setMode] = useState<'edit' | 'tool' | 'stage'>('edit')
   const view = useMemo(() => toPublic(talk), [talk])
   const prepared = preparedItems(talk)
@@ -84,45 +85,11 @@ export function TalkScreen({ talk, share, onBack, offerUndo, onError }: TalkScre
           {composer(false)}
         </section>
         <aside class="cp-side">
-          <SharePanel talkId={talk.id} share={share} onError={onError} />
+          <SharePanel talkId={talk.id} />
           <ProfilePanel talk={talk} change={change} onError={onError} />
         </aside>
       </div>
     </div>
-  )
-}
-
-function SharePanel({ talkId, share, onError }: { talkId: string; share: Share | undefined; onError: (error: unknown) => void }) {
-  const [status, setShareStatus] = useState(() => shareStatus(talkId))
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    const update = () => setShareStatus(shareStatus(talkId))
-    update()
-    return subscribeShareStatus(update)
-  }, [talkId, share?.active])
-  const url = share?.active ? audienceUrl(linkHash(share.link)) : ''
-  return (
-    <section class="cp-panel">
-      <h3>{t('chat.share')}</h3>
-      {share?.active
-        ? (
-          <>
-            <p class="cp-hint" role="status">{t(`chat.share.${status}`)}</p>
-            <div class="cp-row">
-              <input readOnly value={url} aria-label={t('chat.shareLink')} onFocus={(event) => event.currentTarget.select()} />
-              <button type="button" class="cp-button" onClick={() => { navigator.clipboard.writeText(url).then(() => setCopied(true)).catch(onError) }}><Copy size={16} aria-hidden="true" />{copied ? t('chat.copied') : t('chat.copy')}</button>
-            </div>
-            <p class="cp-hint">{t('chat.shareNote')}</p>
-            <button type="button" class="cp-button" onClick={() => { stopSharing(talkId).catch(onError) }}>{t('chat.shareStop')}</button>
-          </>
-        )
-        : (
-          <>
-            <p class="cp-hint">{t('chat.shareHint')}</p>
-            <button type="button" class="cp-button" onClick={() => { startSharing(talkId).catch(onError) }}>{t('chat.shareStart')}</button>
-          </>
-        )}
-    </section>
   )
 }
 

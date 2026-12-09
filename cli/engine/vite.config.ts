@@ -6,5 +6,5 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   root: import.meta.dirname,
   plugins: [preact()],
-  build: { outDir: path.resolve(import.meta.dirname, '../../dist-cli/engine'), emptyOutDir: true },
+  build: { outDir: path.resolve(import.meta.dirname, '../../dist-cli/engine'), emptyOutDir: true, rolldownOptions: { input: ['index.html', 'stage.html'].map((file) => path.join(import.meta.dirname, file)) } },
 })

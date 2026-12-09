@@ -5,7 +5,7 @@ import '../../src/styles/global.css'
 
 const engine = {
   network: () => import('./network'),
-  decks: () => import('./decks'),
+  slides: () => import('./slides'),
 }
 
 export type Engine = typeof engine

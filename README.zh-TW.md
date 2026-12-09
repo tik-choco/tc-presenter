@@ -32,40 +32,52 @@ mistlib 及其 JavaScript 封裝透過 npm 安裝。如需在本機開發引擎�
 
 - **編輯**：將 Markdown 稿件貼到輸入欄，開啟「每句一則」時會依句或依行拆成訊息；標題、清單項目、表格、程式碼、公式和引用各自成為一則。點選訊息即可編輯，拖曳可調整順序，圖片和影片可拖放到所需位置。拖曳訊息右下角可調整其外框大小。刪除後可立即復原。
 - **簡報**：「開始簡報」會開啟觀眾視窗，並將應用程式切換為可查看下一則內容的簡報者檢視，逐則顯示訊息。上述按鍵在兩個視窗中都有效。
-- **AI 代理（MCP）**：在設定中將本站與自己的 mistl 配對後，AI 代理可以建立簡報，並新增、編輯或刪除尚未傳送的訊息（`list`、`get`、`create`、`add`、`add_media`、`edit`、`delete`）。應用程式需保持開啟，每次變更都會請你核准。代理無法向觀眾傳送內容。
+- **AI 代理（MCP）**：在設定中將本站與自己的 mistl 配對後，AI 代理可以建立聊天式或投影片簡報，並新增、編輯或刪除觀眾尚未看到的內容（`list`、`get`、`create`、`add`、`add_media`、`edit`、`delete`）。應用程式需保持開啟，每次變更都會請你核准。代理無法向觀眾展示內容。
 - **觀眾**：「建立連結」後，觀眾可在自己的裝置上透過 mistlib（P2P）觀看。畫面會自動跟隨新內容，往上回看時停止，點選「跳到最新」即可恢復。只會分享已傳送的內容和設為顯示的個人資訊；內容使用連結片段中的金鑰加密，更新帶有簡報者簽章。任何擁有連結的人都可以檢視，但簡報者的應用程式或已收到內容的觀眾需要在線上。「觀眾視窗」無需網路，在同一瀏覽器的另一個視窗中顯示簡報。
 - **結束後**：可繼續在應用程式內、透過同一連結或在觀眾的瀏覽器中閱讀，也可用「儲存為 HTML」匯出為獨立檔案。
-- **儲存**：簡報儲存在 IndexedDB 中。在設定中啟用 MistVault 後，可加密備份到自己的 mistl 節點並在裝置間同步。每個檔案最大約 32 MB。投影片不在保管庫範圍內。
+- **儲存**：簡報儲存在 IndexedDB 中。在設定中啟用 MistVault 後，可加密備份到自己的 mistl 節點並在裝置間同步。每個檔案最大約 32 MB。投影片以相同方式儲存、同步和分享：在編輯器或「簡報」分頁中建立連結，觀眾的畫面會跟隨播放器，且看不到演講者備忘稿。以此版本同步一次後，舊版應用程式將無法讀取保管庫，請在所有裝置上更新應用程式。
 
 ## 命令列（CLI）
 
-也可以在終端機中製作聊天式簡報和投影片；聊天式簡報還可以在終端機中播放和分享。需要 Node.js 22.16 或更新版本。
+命令列可處理與應用程式相同的簡報，無論是聊天式還是投影片：無需開啟視窗即可建立、編輯、簡報、分享和同步。需要 Node.js 22.16 或更新版本。
 
 ```bash
 npm ci && npm run build:cli && npm link   # 新增 tc-presenter 命令
 
 tc-presenter create "簡報標題" script.md
-tc-presenter list
+tc-presenter create "簡報標題" slides.md --slides   # 投影片；<!-- 註解 --> 是演講者備忘稿
 tc-presenter get <talk>
-tc-presenter add <talk> more.md --before <message>
+tc-presenter add <talk> more.md --before 2
 tc-presenter add-media <talk> photo.png --caption "說明"
-tc-presenter export <talk> talk.json
-tc-presenter import talk.json
+tc-presenter present <talk>
 ```
 
-使用 `edit`、`move`、`delete`、`set` 和 `delete-talk` 進行修改，執行 `tc-presenter --help` 可查看所有命令。講稿依與應用程式相同的規則拆分為訊息。`-` 表示讀取標準輸入，`--json` 輸出與 MCP 工具欄位相同的 JSON。
+使用 `edit`、`move`、`delete`、`set` 和 `delete-talk` 進行修改，執行 `tc-presenter --help` 可查看所有命令。訊息和投影片以編號或 ID 指定。講稿依與應用程式相同的規則拆分為訊息；投影片以 `#`、`##` 標題和 `---` 分頁，也可以用 `get --json` 輸出的 JSON 編輯。`-` 表示讀取標準輸入，`--json` 輸出與 MCP 工具欄位相同的 JSON。
 
-CLI 的簡報儲存在使用者資料目錄中（Linux 為 `~/.local/share/tc-presenter`），可用 `--dir` 或 `TC_PRESENTER_DIR` 變更。`export` 產生的檔案包含簡報及其圖片和影片，未加密。如果匯入處已有同一份簡報，則會合併兩者，每則訊息保留較新的編輯。
+CLI 的簡報儲存在使用者資料目錄中（Linux 為 `~/.local/share/tc-presenter`），可用 `--dir` 或 `TC_PRESENTER_DIR` 變更。`export` 產生的檔案包含簡報及其圖片和影片，未加密。如果匯入處已有同一份簡報，則會合併兩者，每則訊息或每張投影片保留較新的編輯。
 
-- **簡報**：`preview` 在本機瀏覽器中顯示所有訊息，並跟隨編輯更新。`present` 只顯示已傳送的內容，可在終端機用方向鍵傳送和收回。也可用 `next`、`back`、`end`、`resume` 逐步操作，並用 `html` 和 `pdf` 儲存結果。
-- **分享**：`share` 輸出可在應用程式中開啟的觀眾連結，並持續分享直到按下 Ctrl+C；`present --share` 可同時簡報和分享。`receive` 將他人分享的簡報儲存為網頁。
+- **簡報**：`preview` 提供包含所有內容並跟隨編輯更新的頁面。`present` 的頁面只顯示已展示的內容，可在終端機用方向鍵前進和後退。也可用 `next`、`back`、`end`、`resume`、`restart` 逐步操作，`present` 執行時同樣有效。
+- **自動簡報**：`present --auto` 在頁面開啟時開始（加上 `--now` 則立即開始），依各項內容所需的時間逐一展示，然後結束簡報並退出。`--speak` 會在頁面中朗讀訊息和演講者備忘稿，語音由下文「AI」中的 API 產生（`--voice`、`--speech-model`）。在一般瀏覽器中，需先點選一次頁面才會有聲音。
+- **檔案**：`export` 依副檔名匯出供 `import` 使用的 JSON、HTML（聊天式）、PDF，以及 PPTX、PNG 或無聲 MP4（投影片）。`--sent` 會排除尚未展示的內容。
+- **分享**：`share` 輸出可在應用程式中開啟的觀眾連結，並持續分享直到按下 Ctrl+C；`present --share` 可同時簡報和分享。`receive` 顯示他人分享的簡報，或以上述格式儲存。
 - **MistVault**：將 CLI 的簡報與應用程式同步。用 `vault import -` 讀入應用程式設定中的代碼（若從 CLI 開始，則使用 `vault enable` 和 `vault code`），然後執行 `vault sync` 或 `vault sync --watch`。你的 mistl 節點需要在線上。
-- **投影片**：`deck create "標題" slides.md` 用 Markdown 製作投影片：`#`、`##` 標題和 `---` 開始新的一頁，`<!-- 註解 -->` 成為演講者備忘稿。`deck export` 可匯出 PDF、PPTX、PNG、無聲 MP4，或供 `deck import` 使用的 JSON。投影片只儲存在 CLI 中，保管庫和應用程式都無法讀取。`preview`、`present` 和 `share` 僅用於聊天式簡報。
-- **AI**：`generate "標題" source.md` 產生聊天式簡報，`deck generate source.md` 產生投影片，`deck evaluate` 為投影片評分（`--judge`、`--vision`）。預設使用 mistl 的 API（`mistl ai serve start`），也可用 `TC_PRESENTER_AI_URL` 指定相容 OpenAI 的 API，並設定 `TC_PRESENTER_AI_MODEL` 和 `TC_PRESENTER_AI_KEY`。資料和投影片內容會傳送到該 API。
-- **AI 代理（MCP）**：在 MCP 用戶端中註冊命令 `tc-presenter mcp`，即可對 CLI 的聊天式簡報使用與應用程式相同的工具。與應用程式不同，CLI 不會在變更前要求核准，是否核准由用戶端決定。
-- **TC Streaming**：`present <talk> --subtitles --avatar` 將已傳送的訊息傳給本機執行的 TC Streaming 狀態伺服器，只傳文字，不含語音。
+- **AI**：`generate "標題" source.md` 產生聊天式簡報，加上 `--slides` 則產生投影片；`evaluate` 為投影片評分（`--judge`、`--vision`）。預設使用 mistl 的 API（`mistl ai serve start`），也可用 `TC_PRESENTER_AI_URL` 指定相容 OpenAI 的 API，並設定 `TC_PRESENTER_AI_MODEL` 和 `TC_PRESENTER_AI_KEY`。資料、投影片和朗讀的文字會傳送到該 API。
+- **AI 代理（MCP）**：在 MCP 用戶端中註冊命令 `tc-presenter mcp`，即可對 CLI 的簡報使用與應用程式相同的工具。與應用程式不同，CLI 不會在變更前要求核准，是否核准由用戶端決定。
+- **TC Streaming**：簡報頁面可作為帶有畫面和聲音的輸入來源。`--subtitles` 會把朗讀的每句話作為字幕傳給 TC Streaming，`--avatar` 則由虛擬形象代替頁面說話。以下範例可在沒有螢幕的環境中錄製簡報：
 
-`pdf`、`share`、`receive`、`vault sync`、`deck evaluate --vision`，以及 PDF、PPTX、PNG 和影片匯出會在背景執行已安裝的 Chrome、Edge 或 Chromium。可用 `TC_PRESENTER_BROWSER` 指定其他瀏覽器的路徑，或執行 `npx playwright-core install chromium` 安裝。
+```bash
+tc-streaming start
+tc-presenter present <talk> --auto --speak --subtitles --port 4000 & presenter=$!
+tc-streaming source add web talk http://127.0.0.1:4000/
+tc-streaming source add overlay subtitle subtitle
+tc-streaming output start record talk.mp4
+wait $presenter
+tc-streaming output stop record
+```
+
+`share`、`receive`、`vault sync`、`evaluate --vision`，以及除 JSON 和 HTML 之外的匯出，會在背景執行已安裝的 Chrome、Edge 或 Chromium。可用 `TC_PRESENTER_BROWSER` 指定其他瀏覽器的路徑，或執行 `npx playwright-core install chromium` 安裝。
+
+`npm run test:e2e` 透過 P2P 連接建置後的應用程式與 CLI 進行檢查；如有 MISTL（`MISTL_BIN`）和 TC Streaming（`TC_STREAMING_CLI`），也會檢查與它們的協作。通訊只在本機進行。
 
 ## AI 設定
 

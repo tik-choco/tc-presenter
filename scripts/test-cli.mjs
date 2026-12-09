@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { setup } from './lib/cli.mjs'
 
 const { at, exec, start, library } = await setup('cli-test')
-const texts = ({ messages }) => messages.map(({ markdown }) => markdown)
+const texts = ({ items }) => items.map(({ markdown }) => markdown)
 fs.writeFileSync(at('dummy.png'), 'dummy image')
 
 test('a presentation is created, edited and read back', () => {
@@ -14,7 +14,7 @@ test('a presentation is created, edited and read back', () => {
   const get = () => run(['get', talkId])
   assert.deepEqual(texts(get()), ['# 見出し', '一つ目。', '二つ目。'])
 
-  const [heading, first, second] = get().messages.map(({ id }) => id)
+  const [heading, first, second] = get().items.map(({ id }) => id)
   assert.equal(run(['add', talkId, '-', '--before', second], 'A. B.').added, 2)
   run(['add', talkId, '-', '--no-split'], 'C. D.\n')
   run(['edit', talkId.slice(0, 8), first, '-'], 'edited\n')
@@ -27,8 +27,11 @@ test('a presentation is created, edited and read back', () => {
   assert.deepEqual({ title, name, showName, status }, { title: 'New', name: 'dummy', showName: false, status: 'draft' })
 
   const before = get()
-  fails(['delete', talkId, first, 'missing'], /No such message/)
+  fails(['delete', talkId, first, 'missing'], /No such message or slide/)
   fails(['edit', talkId, first, '-'], /empty/)
+  fails(['get', talkId, '6'], /has 5 messages/)
+  fails(['set', talkId, '--theme', 'ocean'], /Only slides/)
+  assert.equal(run(['get', talkId, '1']).markdown, 'edited')
   fails(['add', talkId, '-'], /no messages/, '\n')
   fails(['add-media', talkId, at('script.md')], /unsupported/)
   fails(['set', talkId, '--title', 'x'.repeat(301)], /300/)

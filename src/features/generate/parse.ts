@@ -249,7 +249,7 @@ function normalizeVisualElement(raw: unknown): VisualElement | null {
   return {
     type: r.type,
     label: str(r.label),
-    color: str(r.color, '#9aa0a6'),
+    color: /^(#[0-9a-f]{3,8}|[a-z]+)$/i.test(str(r.color)) ? str(r.color) : '#9aa0a6',
     position: { x: num(posRaw.x, 0), y: num(posRaw.y, 0), w: num(posRaw.w, 0), h: num(posRaw.h, 0) },
   }
 }
@@ -285,9 +285,10 @@ function normalizeVisual(raw: unknown): SlideVisual {
         const pointsRaw = Array.isArray(sr.points) ? sr.points : []
         return {
           name: str(sr.name),
+          // Models write [x, y]; slides that were normalized before have {x, y}.
           points: pointsRaw
-            .filter((p): p is unknown[] => Array.isArray(p) && p.length >= 2)
-            .map((p) => ({ x: num(p[0], 0), y: num(p[1], 0) })),
+            .filter((p) => (Array.isArray(p) ? p.length >= 2 : p !== null && typeof p === 'object'))
+            .map((p) => (Array.isArray(p) ? { x: num(p[0], 0), y: num(p[1], 0) } : { x: num(record(p).x, 0), y: num(record(p).y, 0) })),
         }
       }),
     }
@@ -304,7 +305,8 @@ function normalizeCitation(raw: unknown): SlideCitation | undefined {
   if (!text) return undefined
   const citation: SlideCitation = { text }
   const url = str(r.url).trim()
-  if (url) citation.url = url
+  // Slides also come from other people's devices.
+  if (/^https?:\/\//i.test(url)) citation.url = url
   return citation
 }
 
@@ -542,7 +544,7 @@ function normalizeQuoteBlock(raw: Record<string, unknown>): QuoteBlock | null {
 
 function normalizeImageRefBlock(raw: Record<string, unknown>): ImageRefBlock | null {
   const caption = str(raw.caption).trim()
-  if (!caption) return null
+  if (!caption && !str(raw.assetId).trim()) return null
   const block: ImageRefBlock = { kind: 'imageRef', caption }
   const source = normalizeCitation(raw.source)
   if (source) block.source = source

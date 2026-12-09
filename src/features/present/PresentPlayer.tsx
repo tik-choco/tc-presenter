@@ -67,6 +67,7 @@ import { loadPresenterCharacterSettings } from '../../vrm/characterSettings'
 import type { PresenterCharacterProps } from '../../vrm/PresenterCharacter'
 import './present.css'
 import { createPresenterEndpoint, openStageWindow, type PresenterEndpoint, type StageState } from './stageSync'
+import { DEFAULT_FALLBACK_CPS, estimateNarrationMs } from './timing'
 import { resolveNarrationTarget, type ResolvedNarrationTarget } from './ttsTarget'
 
 // Dynamically imported so three.js (PresenterCharacter.tsx + vrm/loader.ts +
@@ -77,10 +78,8 @@ import { resolveNarrationTarget, type ResolvedNarrationTarget } from './ttsTarge
 const PresenterCharacter = lazy(() => import('../../vrm/PresenterCharacter')) as ComponentType<PresenterCharacterProps>
 
 const FALLBACK_CPS_KEY = 'tc-presenter-present-fallback-cps'
-const DEFAULT_FALLBACK_CPS = 14
 const MIN_FALLBACK_CPS = 4
 const MAX_FALLBACK_CPS = 40
-const MIN_DWELL_MS = 1800
 const TICK_MS = 200
 
 // 'no-speech': the default browser-speech engine is missing or has no voices.
@@ -107,12 +106,6 @@ function saveFallbackCps(cps: number): void {
   } catch {
     // best-effort persistence only
   }
-}
-
-function estimateNarrationMs(text: string, cps: number): number {
-  const chars = text.trim().length
-  if (chars === 0) return MIN_DWELL_MS
-  return Math.max(MIN_DWELL_MS, Math.round((chars / Math.max(1, cps)) * 1000))
 }
 
 function formatTime(ms: number): string {
@@ -153,7 +146,7 @@ async function loadNarration(
 
 const BASE_WIDTH = 1280
 
-export function PresentPlayer({ deck, onExit, onEditCopy, autoPlay = true, browserNarrationOnly = false, modelRef }: PresentPlayerProps) {
+export function PresentPlayer({ deck, onExit, onSlide, onEditCopy, autoPlay = true, browserNarrationOnly = false, modelRef }: PresentPlayerProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(autoPlay)
   const [isLoading, setIsLoading] = useState(true)
@@ -522,6 +515,12 @@ export function PresentPlayer({ deck, onExit, onEditCopy, autoPlay = true, brows
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex, deck])
+
+  const shownSlideId = deck.slides[currentIndex]?.id
+  useEffect(() => {
+    if (shownSlideId) onSlide?.(shownSlideId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownSlideId])
 
   // Pure play/pause toggle — never re-fetches narration.
   useEffect(() => {

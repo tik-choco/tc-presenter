@@ -12,8 +12,8 @@ to the path of another one, or install one with "npx playwright-core install chr
 
 /** A secure context that only exists inside the browser; requests to it never leave this process. */
 const ORIGIN = 'https://tc-presenter.localhost'
-const ENGINE = path.join(import.meta.dirname, 'engine')
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' }
+export const ENGINE = path.join(import.meta.dirname, 'engine')
+export const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf' }
 
 async function launch(): Promise<Browser> {
   const executablePath = process.env.TC_PRESENTER_BROWSER
@@ -44,12 +44,12 @@ export async function withBrowser<T>(run: (page: Page) => Promise<T>): Promise<T
 }
 
 /** A page with `window.engine` (cli/engine). It finds the files of talks at `/files/<asset id>`. */
-export function withEngine<T>(store: Store, run: (page: Page) => Promise<T>): Promise<T> {
+export function withEngine<T>(getAsset: Store['getAsset'], run: (page: Page) => Promise<T>): Promise<T> {
   return withBrowser(async (page) => {
     await page.route(`${ORIGIN}/**`, (route) => {
       const { pathname } = new URL(route.request().url())
       if (pathname.startsWith('/files/')) {
-        const bytes = store.getAsset(decodeURIComponent(pathname.slice(7)))
+        const bytes = getAsset(decodeURIComponent(pathname.slice(7)))
         return route.fulfill(bytes ? { body: Buffer.from(bytes) } : { status: 404 })
       }
       const file = path.join(ENGINE, pathname === '/' ? 'index.html' : pathname)

@@ -9,8 +9,8 @@ import { vault } from '../../lib/vault'
 import { createTalk, lastChange, linkHash, publishedItems } from './model'
 import type { Talk } from './model'
 import { audienceUrl, stopSharing } from './share'
-import { addTalk, deleteReceived, deleteTalk, listReceived, listShares, listTalks, subscribe } from './store'
-import type { Received, Share } from './store'
+import { addTalk, deleteReceived, deleteTalk, listReceived, listTalks, subscribe } from './store'
+import type { Received } from './store'
 import { TalkScreen } from './TalkScreen'
 import { useUndo } from './useUndo'
 import './chat.css'
@@ -19,7 +19,7 @@ import './chat.css'
 let lastOpenId: string | null = null
 
 export default function ChatTab() {
-  const [data, setData] = useState<{ talks: Talk[]; shares: Share[]; received: Received[] } | null>(null)
+  const [data, setData] = useState<{ talks: Talk[]; received: Received[] } | null>(null)
   const [openId, setOpenId] = useState(lastOpenId)
   const [error, setError] = useState('')
   /** Deleted from the list, but kept until undoing is no longer offered. */
@@ -32,8 +32,9 @@ export default function ChatTab() {
     let latest = 0
     const load = () => {
       const turn = ++latest
-      Promise.all([listTalks(), listShares(), listReceived()]).then(([talks, shares, received]) => {
-        if (turn === latest) setData({ talks, shares, received })
+      Promise.all([listTalks(), listReceived()]).then(([talks, received]) => {
+        // Presentations of slides are in the editor.
+        if (turn === latest) setData({ talks: talks.filter(({ meta }) => !meta.deck), received })
       }).catch(report)
     }
     load()
@@ -75,7 +76,7 @@ export default function ChatTab() {
         </p>
       )}
       {!data ? !error && <div class="app-loading">{t('common.loading')}</div>
-        : talk ? <TalkScreen key={talk.id} talk={talk} share={data.shares.find(({ talkId }) => talkId === talk.id)} onBack={() => open(null)} offerUndo={offer} onError={report} />
+        : talk ? <TalkScreen key={talk.id} talk={talk} onBack={() => open(null)} offerUndo={offer} onError={report} />
           : (
             <div class="cp-library">
               <div class="cp-library__head">

@@ -10,7 +10,7 @@ import { getLocale, subscribeLocale, t } from './i18n'
 import GenerateQueueToast from './components/GenerateQueueToast'
 import { Onboarding } from './components/Onboarding'
 import { createBlankDeck } from './lib/blankDeck'
-import { loadDeck, loadDeckToResume, rememberActiveDeck, saveDeck } from './lib/kv'
+import { deckFailure, loadDeck, loadDeckToResume, rememberActiveDeck, saveDeck, subscribeDecks } from './lib/kv'
 import { markOnboardingDone, shouldShowOnboarding, subscribeOnboardingRequests } from './lib/onboarding'
 import type {
   Deck,
@@ -64,6 +64,12 @@ export function App() {
   const [creating, setCreating] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [deck, setDeck] = useState<Deck | null>(null)
+  const [saveFailure, setSaveFailure] = useState('')
+  // MistVault, AI agents and other tabs change decks too.
+  useEffect(() => subscribeDecks(() => {
+    setSaveFailure(deckFailure())
+    setDeck((current) => current && loadDeck(current.id))
+  }), [])
   // Bumped whenever a navigate event asks Present to auto-start (see below);
   // PresentTab uses this as a one-shot token so only that explicit request
   // starts playback immediately, not every visit to the tab.
@@ -192,6 +198,8 @@ export function App() {
           {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
         </button>
       </header>
+
+      {saveFailure && <p class="app-alert" role="alert">{t('editor.saveFailed', { reason: saveFailure })}</p>}
 
       <main class="app-main">
         <Suspense fallback={<div class="app-loading">{t('common.loading')}</div>}>

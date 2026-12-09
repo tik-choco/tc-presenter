@@ -1,19 +1,16 @@
 import { useEffect, useRef } from 'preact/hooks'
-import { preparedItems, publishItem, withdrawLast } from './model'
+import { stepBack, stepForward } from './model'
 import { updateTalk } from './store'
 
 export interface Steps { onNext: () => void; onPrevious: () => void }
 
 /** Reads the queue inside the transaction, so quick presses send successive items. */
 export function sendNext(talkId: string): Promise<void> {
-  return updateTalk(talkId, (talk) => {
-    const next = talk.phase.status === 'ended' ? undefined : preparedItems(talk)[0]
-    return next ? publishItem(talk, next.id) : talk
-  })
+  return updateTalk(talkId, (talk) => stepForward(talk) ?? talk)
 }
 
 export function takeBack(talkId: string): Promise<void> {
-  return updateTalk(talkId, (talk) => (talk.phase.status === 'ended' ? talk : withdrawLast(talk)))
+  return updateTalk(talkId, (talk) => stepBack(talk) ?? talk)
 }
 
 /** Presentation keys (also what clickers send). Fields, videos and focused buttons keep their own keys. Without `steps` only Esc works. */

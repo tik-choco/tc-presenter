@@ -1,16 +1,8 @@
-import fs from 'node:fs'
-import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import ts from 'typescript'
+import { load } from './lib/bundle.mjs'
 
-const source = fs.readFileSync(new URL('../src/features/chat/model.ts', import.meta.url), 'utf8')
-const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
-const m = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`)
-
-const markdown = {}
-const markdownSource = fs.readFileSync(new URL('../src/features/chat/markdown.ts', import.meta.url), 'utf8')
-new Function('require', 'exports', ts.transpileModule(markdownSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText)(createRequire(import.meta.url), markdown)
+const m = await load('chat-test', ['features/chat/model.ts', 'features/chat/markdown.ts'])
 
 const empty = { talks: [], deleted: [] }
 const image = { id: `f:${'a'.repeat(64)}`, mime: 'image/png', size: 10 }
@@ -156,7 +148,7 @@ test('shared content opens only with the secret in the link', async () => {
 })
 
 test('a script is split into one message per sentence', () => {
-  const split = markdown.splitMarkdown
+  const split = m.splitMarkdown
   assert.deepEqual(split('今日は**重要**な話です。まず背景から！次に $a. b$ を見ます。\n改行も区切り'), ['今日は**重要**な話です。', 'まず背景から！', '次に $a. b$ を見ます。', '改行も区切り'])
   assert.deepEqual(split('Version 2.0 is out. See [the. docs](https://example.test/a.b). Done?'), ['Version 2.0 is out.', 'See [the. docs](https://example.test/a.b).', 'Done?'])
   assert.deepEqual(split('彼は「はい。」と言った。**終わり。**次へ。'), ['彼は「はい。」と言った。', '**終わり。**', '次へ。'])
@@ -168,7 +160,7 @@ test('blocks stay whole when a script is split', () => {
   const table = '| A | B |\n|---|---|\n| 1。2 | 3 |'
   const code = '```js\na()\n\nb()\n```'
   const math = '$$\nx^2\n$$'
-  assert.deepEqual(markdown.splitMarkdown(`# 見出し。続き\n\n- 一つ\n  - 子。項目\n- 二つ\n\n---\n\n3. 三\n4. 四\n\n${table}\n\n${code}\n\n${math}\n\n> 引用。です`),
+  assert.deepEqual(m.splitMarkdown(`# 見出し。続き\n\n- 一つ\n  - 子。項目\n- 二つ\n\n---\n\n3. 三\n4. 四\n\n${table}\n\n${code}\n\n${math}\n\n> 引用。です`),
     ['# 見出し。続き', '- 一つ\n  - 子。項目', '- 二つ', '3. 三', '4. 四', table, code, math, '> 引用。です'])
-  assert.deepEqual(markdown.splitMarkdown('See [a][x]. Then b.\n\n[x]: https://example.test/'), ['See [a][x].\n\n[x]: https://example.test/', 'Then b.'])
+  assert.deepEqual(m.splitMarkdown('See [a][x]. Then b.\n\n[x]: https://example.test/'), ['See [a][x].\n\n[x]: https://example.test/', 'Then b.'])
 })

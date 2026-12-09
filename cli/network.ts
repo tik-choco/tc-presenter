@@ -1,4 +1,4 @@
-// Sharing a talk with an audience, receiving one, and MistVault. WebRTC needs
+// Sharing a presentation with an audience, receiving one, and MistVault. WebRTC needs
 // a browser, so the app's own code runs in one (cli/engine/network.ts); links,
 // keys and settings stay in the library.
 import type { Page } from 'playwright-core'
@@ -6,21 +6,22 @@ import {
   SETTINGS_KEY, appStateKey, defaultSettings, deriveAutoRoom, generateVaultCode, loadAppState, loadSettings, parseVaultCode, saveSettings, validVaultRoom,
 } from '@tik-choco/mistvault'
 import type { VaultMode } from '@tik-choco/mistvault'
-import { createLink, linkHash, parseLinkHash, parseState, talkAssets } from '../src/features/chat/model'
+import { createLink, linkHash, parseLinkHash, parseState, publicAssets, talkAssets } from '../src/features/chat/model'
 import type { TalkLink } from '../src/features/chat/model'
 import { withEngine } from './browser'
-import { flag, integer, note, print, readText, saveFile, string, talkOf } from './command'
+import { flag, integer, note, print, readText, string, talkOf } from './command'
 import type { Command, Output } from './command'
 import type { ShareKeys } from './engine/network'
-import { standaloneHtml } from './html'
+import { itemMarkdown } from '../src/features/chat/slides'
+import { saveView } from './export'
 import { untilStopped } from './stop'
 import type { Store } from './store'
 
 export const NETWORK_HELP = `Sharing over the network (needs a browser, see below)
   share <talk> [--app-url <url>]        Print the audience link and keep sharing until Ctrl+C
   unshare <talk>                        Forget the link; the next share makes a new one
-  receive <link> <file.html> [--wait <seconds>] [--force]
-                                        Save a shared presentation as a web page
+  receive <link> [file] [--wait <seconds>] [--force]
+                                        Show a shared presentation, or save it in a format of export
   vault status                          Show the MistVault settings
   vault enable, vault disable           Turn encrypted backup and device sync on (with a new code) or off
   vault code                            Show the secret code for other devices
@@ -40,7 +41,7 @@ function relays(): string[] {
 /** A page with the network code loaded. `status` gets every change of the connection. */
 function withNetwork<T>(store: Store, status: (status: string) => void, run: (page: Page) => Promise<T>): Promise<T> {
   const urls = relays()
-  return withEngine(store, async (page) => {
+  return withEngine(store.getAsset, async (page) => {
     await page.exposeFunction('cliStatus', status)
     await page.evaluate(async (list) => (await window.engine.network()).useRelays(list), urls)
     return run(page)
@@ -83,8 +84,8 @@ function audienceUrl(link: TalkLink, app: unknown): string {
   return url.toString()
 }
 
-/** Shares the talk until `stopped` resolves. */
-export async function shareTalk(store: Store, talkId: string, app: unknown, announce: (url: string) => void, stopped: Promise<void>): Promise<void> {
+/** Shares the talk until `stopped` resolves; with true, only after the audience could receive its last state. */
+export async function shareTalk(store: Store, talkId: string, app: unknown, announce: (url: string) => void, stopped: Promise<boolean | void>): Promise<void> {
   audienceUrl({ room: '', publicKey: '', secret: '' }, app)
   const status = (value: string) => note(value === 'ready' ? 'Sharing: connected' : value === 'error' ? 'Sharing: no connection, trying again' : 'Sharing: connecting')
   await withNetwork(store, status, async (page) => {
@@ -104,7 +105,16 @@ export async function shareTalk(store: Store, talkId: string, app: unknown, anno
         else poke()
       })
     })
-    try { await Promise.race([stopped, gone]) } finally { stop() }
+    try {
+      if (await Promise.race([stopped, gone]) === true) {
+        await load()
+        await page.evaluate(async (id) => {
+          const { isAnnounced } = await window.engine.network()
+          for (const end = Date.now() + 15_000; Date.now() < end && !await isAnnounced(id);) await new Promise((resolve) => setTimeout(resolve, 100))
+        }, talkId)
+        await new Promise((resolve) => setTimeout(resolve, 5_000))
+      }
+    } finally { stop() }
   })
 }
 
@@ -211,7 +221,7 @@ export const networkCommands: Record<string, Command> = {
     args: [1, 1],
     options: { 'app-url': string },
     run: (store, [ref], values) => shareTalk(store, talkOf(store, ref).id, values['app-url'],
-      (url) => print(values.json ? JSON.stringify({ url }) : `${url}\nAnyone with this link can read the sent messages. Press Ctrl+C to stop`), untilStopped()),
+      (url) => print(values.json ? JSON.stringify({ url }) : `${url}\nAnyone with this link can read what you have shown. Press Ctrl+C to stop`), untilStopped()),
   },
   unshare: {
     args: [1, 1],
@@ -223,21 +233,26 @@ export const networkCommands: Record<string, Command> = {
     },
   },
   receive: {
-    args: [2, 2],
+    args: [1, 2],
     options: { wait: string, force: flag },
     run: async (store, [link, file], values) => {
       const hash = link.slice(link.indexOf('#'))
       if (!link.includes('#') || !parseLinkHash(hash)) throw new Error('This is not an audience link')
       const seconds = integer(values.wait, 'wait', [1, 3600], 60)
-      return withNetwork(store, () => {}, async (page) => {
-        const talk = await withTimeout(page.evaluate(async (value) => (await window.engine.network()).receive(value), hash), seconds, 'The presentation did not arrive. The presenter, or someone who has it open, must be online')
-        const files = new Map<string, Uint8Array>()
-        for (const asset of [talk.image, ...talk.items.map((item) => item.asset)]) {
-          if (asset && !files.has(asset.id)) files.set(asset.id, Buffer.from(await page.evaluate(async (id) => (await window.engine.network()).readAsset(id), asset.id) ?? '', 'base64'))
+      const files = new Map<string, Uint8Array>()
+      const talk = await withNetwork(store, () => {}, async (page) => {
+        const received = await withTimeout(page.evaluate(async (value) => (await window.engine.network()).receive(value), hash), seconds, 'The presentation did not arrive. The presenter, or someone who has it open, must be online')
+        for (const { id } of file === undefined ? [] : publicAssets(received)) {
+          if (!files.has(id)) files.set(id, Buffer.from(await page.evaluate(async (asset) => (await window.engine.network()).readAsset(asset), id) ?? '', 'base64'))
         }
-        saveFile(file, standaloneHtml(talk, (id) => files.get(id)), values.force)
-        return { text: `Saved ${file}`, json: { title: talk.title, status: talk.status, messages: talk.items.length, file } }
+        return received
       })
+      const items = talk.items.map((item) => ({ id: item.id, kind: item.kind, markdown: itemMarkdown(item), ...(item.slide ? { slide: item.slide } : {}) }))
+      const saved = file === undefined ? [] : await saveView(talk, file, (id) => files.get(id), values.force)
+      return {
+        text: file === undefined ? [`${talk.title} (${talk.status})`, ...items.map(({ kind, markdown }) => [kind === 'image' || kind === 'video' ? `[${kind}]` : '', markdown].filter(Boolean).join(' '))].join('\n\n') : `Saved ${saved.join('\n      ')}`,
+        json: { title: talk.title, name: talk.name, format: talk.deck ? 'slides' : 'chat', status: talk.status, items, ...(talk.deck ? { total: talk.deck.total } : {}), files: saved },
+      }
     },
   },
   'vault status': { args: [0, 0], run: vaultStatus },

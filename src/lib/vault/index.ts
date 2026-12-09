@@ -1,4 +1,4 @@
-// MistVault: optional encrypted backup and device sync of chat-style talks.
+// MistVault: optional encrypted backup and device sync of presentations.
 // Off until the user enables it in Settings; no node is created before that.
 import { createMistVaultTransport, createVault } from '@tik-choco/mistvault'
 import type { VaultAdapter } from '@tik-choco/mistvault'
@@ -13,7 +13,9 @@ const assets = (state: TalkState) => [...new Map(state.talks.flatMap(talkAssets)
 
 const adapter: VaultAdapter<TalkState> = {
   app: 'tc-presenter',
-  schema: 'tc-presenter/vault/1',
+  // Version 2 added slides. Apps that only know 1 refuse it instead of dropping them.
+  schema: 'tc-presenter/vault/2',
+  legacySchemas: ['tc-presenter/vault/1'],
   snapshot: async () => mergeState(await readState(), { talks: [], deleted: [] }),
   parse: parseState,
   merge: mergeState,

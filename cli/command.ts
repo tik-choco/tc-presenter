@@ -4,8 +4,9 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ParseArgsOptionsConfig } from 'node:util'
 import { splitMarkdown } from '../src/features/chat/markdown'
-import { MAX_ASSET_BYTES, MAX_TEXT, MAX_TITLE, assetId, describeTalk, publishedItems, textItem } from '../src/features/chat/model'
-import type { Talk, TalkItem } from '../src/features/chat/model'
+import { MAX_ASSET_BYTES, MAX_TEXT, MAX_TITLE, allItems, assetId, describeTalk, publishedItems, slideItem, textItem } from '../src/features/chat/model'
+import type { NewItem, Talk, TalkItem } from '../src/features/chat/model'
+import { itemMarkdown, readSlides } from '../src/features/chat/slides'
 import type { AssetBytes, Store } from './store'
 
 /** `text` is for people, `json` for programs. */
@@ -41,15 +42,23 @@ export function find<T extends { id: string }>(entries: T[], ref: string, what: 
 }
 
 export const talkOf = (store: Store, ref: string) => find(store.listTalks(), ref, 'presentation')
-export const itemOf = (talk: Talk, ref: string) => find(talk.items, ref, 'message')
 
-export function preparedOf(talk: Talk, ref: string): TalkItem {
+/** By its number in the presentation, or by its id. */
+export function itemOf(talk: Talk, ref: string): TalkItem {
+  const items = allItems(talk)
+  if (!/^\d{1,3}$/.test(ref)) return find(items, ref, 'message or slide')
+  const item = items[Number(ref) - 1]
+  if (!item) throw new Error(`This presentation has ${items.length} ${talk.meta.deck ? 'slides' : 'messages'}`)
+  return item
+}
+
+export function movableOf(talk: Talk, ref: string): TalkItem {
   const item = itemOf(talk, ref)
   if (item.publishedAt !== null) throw new Error(`This message was already sent and has a fixed position: ${ref}`)
   return item
 }
 
-export const place = (talk: Talk, before: string | undefined) => (before === undefined ? null : preparedOf(talk, before).id)
+export const place = (talk: Talk, before: unknown) => ({ beforeId: before === undefined ? null : movableOf(talk, String(before)).id })
 
 export function limited(text: string, max: number, what: string): string {
   if (text.length > max) throw new Error(`${what} can have up to ${max} characters`)
@@ -63,9 +72,10 @@ export const titled = (title: string) => {
 
 export const readText = (file: string) => readFileSync(file === '-' ? 0 : file, 'utf8').replace(/^\uFEFF/, '')
 
-export function readScript(file: string, split = true) {
-  const text = readText(file)
-  const messages = split ? splitMarkdown(text) : text.trim() ? [text.trimEnd()] : []
+/** Markdown as the items that fit the presentation. */
+export function readItems(markdown: string, slides: boolean, { atStart = false, split = true } = {}): NewItem[] {
+  if (slides) return readSlides(markdown, atStart).map(slideItem)
+  const messages = split ? splitMarkdown(markdown) : markdown.trim() ? [markdown.trimEnd()] : []
   if (!messages.length) throw new Error('The text contains no messages')
   return messages.map((message) => textItem(limited(message, MAX_TEXT, 'A message')))
 }
@@ -98,12 +108,18 @@ export function saveFile(file: string, data: string | Uint8Array, force: unknown
 // ---- Output ----------------------------------------------------------------
 
 export const short = (id: string) => id.slice(0, 8)
-export const line = (talk: Talk) => `${short(talk.id)}  ${talk.meta.title}  (${talk.phase.status}, ${publishedItems(talk).length}/${talk.items.length} sent)`
+export const line = (talk: Talk) => `${short(talk.id)}  ${talk.meta.title}  (${talk.meta.deck ? 'slides' : 'chat'}, ${talk.phase.status}, ${publishedItems(talk).length}/${talk.items.length} ${talk.meta.deck ? 'shown' : 'sent'})`
 export const details = (talk: Talk): Output => ({ text: line(talk), json: describeTalk(talk) })
 
-export function messageText(item: TalkItem): string {
-  const label = [item.kind === 'markdown' ? '' : `[${item.kind}]`, item.text].filter(Boolean).join(' ')
-  return `${short(item.id)} ${item.publishedAt === null ? ' ' : '✓'} ${label.replaceAll('\n', `\n${' '.repeat(11)}`)}`
+/** Number, id, whether the audience has seen it, and the content. */
+export function itemText(talk: Talk): (item: TalkItem) => string {
+  const numbers = new Map(allItems(talk).map(({ id }, index) => [id, index + 1]))
+  const sent = publishedItems(talk).length
+  return (item) => {
+    const number = numbers.get(item.id)!
+    const label = [item.kind === 'image' || item.kind === 'video' ? `[${item.kind}]` : '', itemMarkdown(item)].filter(Boolean).join(' ')
+    return `${String(number).padStart(3)}  ${short(item.id)} ${number <= sent ? '✓' : ' '} ${label.replace(/\n(?!\n)/g, `\n${' '.repeat(16)}`)}`
+  }
 }
 
 /** Text from elsewhere must not be able to control the terminal. */

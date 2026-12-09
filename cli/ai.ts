@@ -3,7 +3,7 @@
 import { note, string } from './command'
 import type { Values } from './command'
 
-export const AI_HELP = `Model options of generate, "deck generate" and "deck evaluate"
+export const AI_HELP = `Model options of generate, evaluate and present --speak
   --ai-url <url>                        An OpenAI-compatible API (default: $TC_PRESENTER_AI_URL, or mistl's)
   --model <id>, --worker-model <id>, --vision-model <id>
                                         Models for planning, for slides and for looking at slides
@@ -11,6 +11,8 @@ export const AI_HELP = `Model options of generate, "deck generate" and "deck eva
   $TC_PRESENTER_AI_KEY is the API key, if one is needed.`
 
 export const aiOptions = { 'ai-url': string, model: string, 'worker-model': string, 'vision-model': string } as const
+
+interface Endpoint { baseUrl: string; apiKey: string }
 
 const MISTL_URL = 'http://127.0.0.1:6478/v1'
 
@@ -26,11 +28,17 @@ function memoryStorage(): Storage {
   }
 }
 
-/** Checks that the API answers, and returns the last problem that the app's modules met and hid. */
-export async function setupAi(values: Values): Promise<{ problem: () => string }> {
+/** The API the options name, and a localStorage for the app's modules. */
+export function aiEndpoint(values: Values): Endpoint {
   const baseUrl = String(values['ai-url'] ?? (process.env.TC_PRESENTER_AI_URL || MISTL_URL)).replace(/\/+$/, '')
   if (!/^https?:\/\//.test(baseUrl)) throw new Error('--ai-url must be an http URL')
-  const apiKey = process.env.TC_PRESENTER_AI_KEY ?? ''
+  Object.defineProperty(globalThis, 'localStorage', { value: memoryStorage(), configurable: true })
+  return { baseUrl, apiKey: process.env.TC_PRESENTER_AI_KEY ?? '' }
+}
+
+/** Checks that the API answers, and returns the last problem that the app's modules met and hid. */
+export async function setupAi(values: Values): Promise<{ problem: () => string }> {
+  const { baseUrl, apiKey } = aiEndpoint(values)
   let model = String(values.model ?? process.env.TC_PRESENTER_AI_MODEL ?? '')
   let response
   try {
@@ -46,7 +54,6 @@ export async function setupAi(values: Values): Promise<{ problem: () => string }
     note(`Using the model ${model}`)
   }
 
-  Object.defineProperty(globalThis, 'localStorage', { value: memoryStorage(), configurable: true })
   const { emptyLlmConfig, saveLlmConfig } = await import('../src/lib/llmConfig')
   const { saveAiSettings } = await import('../src/lib/aiSettings')
   const ref = (id: unknown) => ({ providerId: 'cli', model: String(id ?? model) })

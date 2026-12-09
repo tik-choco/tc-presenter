@@ -59,3 +59,7 @@
 .hljs-string, .hljs-regexp, .hljs-addition { color: var(--success-text); }
 .hljs-number, .hljs-symbol, .hljs-bullet, .hljs-variable, .hljs-template-variable { color: var(--warning); }
 .hljs-title, .hljs-section, .hljs-built_in, .hljs-type, .hljs-attr, .hljs-attribute { color: var(--secondary); }
+
+.ct-slides { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ct-slides__stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ct-slides .slide-canvas { border-radius: 0; }

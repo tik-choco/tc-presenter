@@ -45,6 +45,8 @@
 .cp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .cp-side { width: 340px; overflow-y: auto; border-left: 1px solid var(--border); background: var(--surface-2); }
 .cp-panel { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-bottom: 1px solid var(--border); }
+/* The line separates it from what follows in the side panel. */
+.cp-panel:only-child, :is(.present-tab__ready, .edt-panel) > .cp-panel { border-bottom: none; }
 .cp-panel > .cp-button { align-self: flex-start; }
 .cp-panel > .cp-next { align-self: stretch; min-height: 48px; font-size: 15px; }
 .cp-row { display: flex; align-items: center; gap: 8px; }

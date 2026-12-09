@@ -10,8 +10,7 @@
 // literal hex (BlockColorRole is an indirection, see types.ts).
 import { Check, X as XIcon } from 'lucide-preact'
 import type { JSX } from 'preact'
-import { useEffect, useState } from 'preact/hooks'
-import { getCachedImageAsset, getImageAsset } from '../../lib/imageStore'
+import { useImageAsset } from '../../hooks/useImageAsset'
 import type {
   BlockColorRole,
   BoxGroupBlock,
@@ -348,27 +347,7 @@ function ImageRefSource({ source }: { source: ImageRefBlock['source'] }) {
 }
 
 function ImageRefView({ block }: { block: ImageRefBlock }) {
-  const [dataUri, setDataUri] = useState<string | null>(block.assetId ? getCachedImageAsset(block.assetId) : null)
-
-  useEffect(() => {
-    const assetId = block.assetId
-    if (!assetId) {
-      setDataUri(null)
-      return
-    }
-    const cached = getCachedImageAsset(assetId)
-    if (cached) {
-      setDataUri(cached)
-      return
-    }
-    let cancelled = false
-    getImageAsset(assetId).then((uri) => {
-      if (!cancelled) setDataUri(uri)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [block.assetId])
+  const dataUri = useImageAsset(block.assetId)
 
   if (!dataUri) {
     return (

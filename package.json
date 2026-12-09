@@ -12,7 +12,8 @@
     "build:cli": "vite build --config cli/vite.config.ts && vite build --config cli/engine/vite.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
-    "test": "node --test scripts/test-*.mjs"
+    "test": "node --test scripts/test-*.mjs",
+    "test:e2e": "node --test scripts/e2e.mjs"
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.4.2",

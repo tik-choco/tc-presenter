@@ -13,6 +13,10 @@ import '../../styles/global.css'
 import { t } from '../../i18n'
 import type { PresentTabProps } from '../../types'
 import { CharacterManager } from '../../vrm/CharacterManager'
+import { setStatus, showSlide } from '../chat/model'
+import type { Talk } from '../chat/model'
+import { SharePanel } from '../chat/SharePanel'
+import { getShare, updateTalk } from '../chat/store'
 import { PresentPlayer } from './PresentPlayer'
 import './present-tab.css'
 
@@ -32,6 +36,15 @@ function formatDate(iso: string): string {
 // so comparing against this module-level value is enough to make the
 // auto-start one-shot without re-triggering on every remount.
 let consumedAutoStartToken = 0
+
+/** Rehearsing changes nothing; only an audience with a link follows the player. */
+async function changeShared(deckId: string, edit: (talk: Talk) => Talk): Promise<void> {
+  try {
+    if ((await getShare(deckId))?.active) await updateTalk(deckId, edit)
+  } catch (error) {
+    console.error('tc-presenter: the audience could not be updated', error)
+  }
+}
 
 export default function PresentTab({ deck, autoStartToken }: PresentTabProps) {
   const [presenting, setPresenting] = useState(false)
@@ -83,11 +96,21 @@ export default function PresentTab({ deck, autoStartToken }: PresentTabProps) {
               {t('present.start')}
             </button>
           </div>
+          <SharePanel talkId={deck.id} />
         </div>
         <CharacterManager />
       </>
     )
   }
 
-  return <PresentPlayer deck={deck} onExit={() => setPresenting(false)} />
+  return (
+    <PresentPlayer
+      deck={deck}
+      onSlide={(slideId) => void changeShared(deck.id, (talk) => showSlide(talk, slideId))}
+      onExit={() => {
+        setPresenting(false)
+        void changeShared(deck.id, (talk) => setStatus(talk, 'ended'))
+      }}
+    />
+  )
 }

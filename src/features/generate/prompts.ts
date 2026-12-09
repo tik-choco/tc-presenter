@@ -57,7 +57,7 @@ Rules: at most 3 blocks per slide (prefer 1 — one block plus its caption is th
  * names per `kind` so a local LLM has something to copy structurally instead
  * of guessing — full prose examples for all 12 kinds would blow the prompt
  * budget, so this is a compact cheatsheet instead. */
-const BLOCK_SHAPES = `Block JSON shapes (fill exactly these fields; every block also accepts an optional top-level "column":"left"|"right"):
+export const BLOCK_SHAPES = `Block JSON shapes (fill exactly these fields; every block also accepts an optional top-level "column":"left"|"right"):
 {"kind":"pillRow","direction":"horizontal|vertical","items":[{"text":"","description":"","variant":"filled|outline","color":"primary|secondary|warning|neutral"}]}
 {"kind":"iconRow","items":[{"label":"","icon":"user|server|database|...","excluded":false}]}
 {"kind":"boxGroup","layout":"single|grid|nested","gridRows":0,"gridCols":0,"boxes":[{"label":"","text":"","variant":"filled|outline","color":"primary","row":0,"col":0}],"legend":[{"color":"primary","label":""}]}

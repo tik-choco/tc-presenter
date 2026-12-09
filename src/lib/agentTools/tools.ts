@@ -1,12 +1,19 @@
-// What an AI agent can do through mistl: write talks and their prepared
-// messages. Sending to the audience, and anything already sent, stays with
-// the presenter.
+// What an AI agent can do through MCP, in the app and in the CLI: write
+// presentations, as a chat or as slides. Showing them to the audience, and what
+// the audience has already seen, stays with the presenter.
 import type { ToolDefinition } from '@tik-choco/mistlib-mcp'
 import { readFile } from '../../features/chat/files'
 import { splitMarkdown } from '../../features/chat/markdown'
-import { IMAGE_TYPES, MAX_ASSET_BYTES, MAX_TEXT, MAX_TITLE, VIDEO_TYPES, addItems, createTalk, describeItem, describeTalk, editItem, lastChange, mediaItem, preparedItems, publishedItems, removeItem, textItem } from '../../features/chat/model'
-import type { Talk, TalkItem } from '../../features/chat/model'
+import {
+  IMAGE_TYPES, MAX_ASSET_BYTES, MAX_TEXT, MAX_TITLE, VIDEO_TYPES, addItems, allItems, createTalk, describeTalk, editItem, editSlide, isLanguage, lastChange,
+  normalizeContent, preparedItems, removeItem, slideAssets, slideItem, textItem,
+} from '../../features/chat/model'
+import type { NewItem, SlideContent, Talk, TalkItem } from '../../features/chat/model'
+import { addMedia, createSlideTalk, describeItems, isComplete, itemMarkdown, readSlide, readSlides } from '../../features/chat/slides'
 import type { AssetData } from '../../features/chat/store'
+import { DECK_THEME_PRESETS } from '../../features/editor/deckThemePresets'
+import { BLOCK_SHAPES } from '../../features/generate/prompts'
+import { createBlankDeck } from '../blankDeck'
 
 type Args = Record<string, unknown>
 
@@ -33,26 +40,67 @@ const PAGE_CHARS = 100_000
 const id = { type: 'string', minLength: 1, maxLength: 128 }
 const markdown = { type: 'string', minLength: 1, maxLength: MAX_TEXT }
 const schema = (properties: object, required: string[]) => ({ type: 'object', additionalProperties: false, properties, required }) as ToolDefinition['inputSchema']
-const SPLIT = 'Markdown (GFM tables, fenced code, $inline$ and $$block$$ math). It is split automatically: every sentence, line, heading, list item, table, code block, formula and quote becomes one chat message that the presenter reveals with one key press. Write short spoken-style sentences, not slides.'
+const CHAT = 'Chat: Markdown (GFM tables, fenced code, $inline$ and $$block$$ math) is split automatically: every sentence, line, heading, list item, table, code block, formula and quote becomes one message that the presenter reveals with one key press. Write short spoken-style sentences.'
+const SLIDES = 'Slides: # and ## headings and --- start a slide, and <!-- comments --> are its speaker notes, which are read aloud and never shown. Keep the text on a slide short. A first # heading makes the title slide. Paragraphs, lists, tables and quotes are supported; for diagrams and charts, edit the slide afterwards.'
 
 const string = (value: unknown) => (typeof value === 'string' ? value : '')
 
-function preparedOf(talk: Talk, itemId: unknown): TalkItem {
+function itemOf(talk: Talk, itemId: unknown): TalkItem {
   const item = talk.items.find((entry) => entry.id === itemId)
-  if (!item) throw new Error(`Message not found: ${string(itemId)}`)
-  if (item.publishedAt !== null) throw new Error('This message was already sent; only the presenter can change it')
+  if (!item) throw new Error(`No such message or slide: ${string(itemId)}`)
   return item
 }
 
-function script(args: Args): string[] {
-  const messages = splitMarkdown(string(args.markdown))
+/** A sent message stays with the presenter; shown slides do while the audience is following. */
+function preparedOf(talk: Talk, itemId: unknown): TalkItem {
+  const item = itemOf(talk, itemId)
+  if (talk.meta.deck && talk.phase.status !== 'live') return item
+  if (!preparedItems(talk).some(({ id }) => id === item.id)) throw new Error('The audience has already seen this; only the presenter can change it')
+  return item
+}
+
+function script(markdown: unknown, slides: boolean, atStart: boolean): NewItem[] {
+  if (slides) return readSlides(string(markdown), atStart).map(slideItem)
+  const messages = splitMarkdown(string(markdown))
   if (!messages.length) throw new Error('The text contains no messages')
-  return messages
+  return messages.map(textItem)
 }
 
 /** The position is checked inside the edit, where the queue cannot change any more. */
 function place(talk: Talk, beforeId: unknown) {
   return { beforeId: beforeId === undefined ? null : preparedOf(talk, beforeId).id }
+}
+
+function newTalk(args: Args): Talk {
+  const slides = args.format === 'slides'
+  if (!slides && (args.lang !== undefined || args.theme !== undefined)) throw new Error('lang and theme are only for slides')
+  const items = script(args.markdown, slides, true)
+  if (!slides) return addItems(createTalk(string(args.title)), items)
+  const blank = createBlankDeck()
+  if (args.lang !== undefined && !isLanguage(string(args.lang))) throw new Error('lang must be a language code such as en or ja')
+  const theme = DECK_THEME_PRESETS.find(({ id }) => id === args.theme)?.theme ?? blank.theme
+  return createSlideTalk(string(args.title), { lang: string(args.lang) || blank.lang, theme }, items.map((item) => item.slide!))
+}
+
+/** The talk with one item replaced by what the arguments contain. */
+function edited(talk: Talk, args: Args): Talk {
+  const item = preparedOf(talk, args.itemId)
+  if ((args.markdown === undefined) === (args.slide === undefined)) throw new Error('Pass either markdown or slide')
+  if (!item.slide) {
+    if (args.slide !== undefined) throw new Error('This is a message; pass markdown')
+    return editItem(talk, item.id, string(args.markdown))
+  }
+  return editSlide(talk, item.id, args.slide === undefined ? readSlide(string(args.markdown), allItems(talk)[0].id === item.id) : contentFor(talk, args.slide))
+}
+
+/** Reads a slide given as JSON, refusing what would be lost. */
+function contentFor(talk: Talk, value: unknown): SlideContent {
+  const { id: _, index: __, ...raw } = value as Record<string, unknown>
+  const slide = normalizeContent(raw)
+  if (!isComplete(raw, slide)) throw new Error(`Parts of the slide are unknown or invalid. ${BLOCK_SHAPES}`)
+  const known = new Set(talk.items.flatMap((item) => slideAssets(item.slide)).map(({ id }) => id))
+  if (slideAssets(slide).some(({ id }) => !known.has(id))) throw new Error('The slide refers to an image that is not in this presentation; use add_media')
+  return slide
 }
 
 async function download(source: string, signal: AbortSignal): Promise<Blob> {
@@ -83,29 +131,29 @@ export function createAgentTools({ listTalks, getTalk, addTalk, updateTalk }: Ta
   return [
     {
       name: 'list',
-      definition: { title: 'List presentations', description: 'List chat-style presentations, most recently changed first.', inputSchema: schema({}, []), annotations: { readOnlyHint: true } },
+      definition: { title: 'List presentations', description: 'List presentations (format: chat or slides), most recently changed first.', inputSchema: schema({}, []), annotations: { readOnlyHint: true } },
       run: async () => ({ talks: (await listTalks()).sort((a, b) => lastChange(b) - lastChange(a)).slice(0, 200).map(describeTalk) }),
     },
     {
       name: 'get',
       definition: {
         title: 'Read a presentation',
-        description: 'Read the messages of a presentation in order. Use nextOffset to continue when it is not null.',
+        description: 'Read the messages or slides of a presentation in order. A slide also has its complete content as JSON. Use nextOffset to continue when it is not null.',
         inputSchema: schema({ talkId: id, offset: { type: 'integer', minimum: 0 } }, ['talkId']),
         annotations: { readOnlyHint: true },
       },
       run: async (args) => {
         const talk = await talkOf(args)
-        const items = [...publishedItems(talk), ...preparedItems(talk)]
+        const items = allItems(talk).map(describeItems(talk))
         const offset = typeof args.offset === 'number' ? args.offset : 0
         let end = offset
         for (let chars = 0; end < items.length && end < offset + 500; end += 1) {
-          chars += items[end].text.length
+          chars += JSON.stringify(items[end]).length
           if (end > offset && chars > PAGE_CHARS) break
         }
         return {
           ...describeTalk(talk),
-          messages: items.slice(offset, end).map(describeItem),
+          items: items.slice(offset, end),
           nextOffset: end < items.length ? end : null,
         }
       },
@@ -114,13 +162,18 @@ export function createAgentTools({ listTalks, getTalk, addTalk, updateTalk }: Ta
       name: 'create',
       definition: {
         title: 'Create a presentation',
-        description: `Create a presentation with its complete script in one call. ${SPLIT}`,
-        inputSchema: schema({ title: { type: 'string', minLength: 1, maxLength: MAX_TITLE }, markdown }, ['title', 'markdown']),
+        description: `Create a presentation with its complete script in one call, as a chat (default) or as slides. ${CHAT} ${SLIDES}`,
+        inputSchema: schema({
+          title: { type: 'string', minLength: 1, maxLength: MAX_TITLE }, markdown,
+          format: { type: 'string', enum: ['chat', 'slides'] },
+          lang: { type: 'string', maxLength: 40, description: 'Language of the slides, such as en or ja' },
+          theme: { type: 'string', enum: DECK_THEME_PRESETS.map((preset) => preset.id) },
+        }, ['title', 'markdown']),
         annotations: { readOnlyHint: false, destructiveHint: false },
       },
-      preview: async (args) => ({ talk: string(args.title), messages: script(args) }),
+      preview: async (args) => ({ talk: string(args.title), messages: newTalk(args).items.map(itemMarkdown) }),
       run: async (args) => {
-        const talk = addItems(createTalk(string(args.title)), script(args).map(textItem))
+        const talk = newTalk(args)
         await addTalk(talk)
         return describeTalk(talk)
       },
@@ -128,25 +181,33 @@ export function createAgentTools({ listTalks, getTalk, addTalk, updateTalk }: Ta
     {
       name: 'add',
       definition: {
-        title: 'Add messages',
-        description: `Add prepared messages to a presentation, at the end or before another prepared message. ${SPLIT}`,
+        title: 'Add messages or slides',
+        description: `Add to a presentation, at the end or before another message or slide that the audience has not seen. ${CHAT} ${SLIDES}`,
         inputSchema: schema({ talkId: id, markdown, beforeId: id }, ['talkId', 'markdown']),
         annotations: { readOnlyHint: false, destructiveHint: false },
       },
-      preview: async (args) => ({ talk: (await talkOf(args)).meta.title, messages: script(args) }),
+      preview: async (args) => {
+        const talk = await talkOf(args)
+        place(talk, args.beforeId)
+        return { talk: talk.meta.title, messages: script(args.markdown, !!talk.meta.deck, !talk.items.length).map(itemMarkdown) }
+      },
       run: async (args) => {
-        const messages = script(args).map(textItem)
-        await updateTalk(string(args.talkId), (talk) => addItems(talk, messages, place(talk, args.beforeId)))
-        return { added: messages.length }
+        let added = 0
+        await updateTalk(string(args.talkId), (talk) => {
+          const items = script(args.markdown, !!talk.meta.deck, !talk.items.length)
+          added = items.length
+          return addItems(talk, items, place(talk, args.beforeId))
+        })
+        return { added }
       },
     },
     {
       name: 'add_media',
       definition: {
         title: 'Add an image or video',
-        description: `Add a prepared image or video. Pass an https url that allows cross-origin downloads (up to 32 MB), or base64 data with mimeType for small images. Types: ${[...IMAGE_TYPES, ...VIDEO_TYPES].join(', ')}.`,
+        description: `Add an image or video to a chat, or an image to slides: on the slide itemId, or as a slide of its own. Pass an https url that allows cross-origin downloads (up to 32 MB), or base64 data with mimeType for small images. Types: ${[...IMAGE_TYPES, ...VIDEO_TYPES].join(', ')}.`,
         inputSchema: schema({
-          talkId: id, beforeId: id,
+          talkId: id, beforeId: id, itemId: id,
           url: { type: 'string', minLength: 1, maxLength: 2_000 },
           data: { type: 'string', minLength: 1, maxLength: 450_000 },
           mimeType: { type: 'string', enum: [...IMAGE_TYPES, ...VIDEO_TYPES] },
@@ -156,43 +217,46 @@ export function createAgentTools({ listTalks, getTalk, addTalk, updateTalk }: Ta
       },
       preview: async (args) => {
         const source = mediaSource(args)
-        return { talk: (await talkOf(args)).meta.title, messages: args.caption ? [string(args.caption)] : [], note: source.startsWith('data:') ? string(args.mimeType) : source }
+        const talk = await talkOf(args)
+        if (args.itemId !== undefined) preparedOf(talk, args.itemId)
+        return { talk: talk.meta.title, messages: args.caption ? [string(args.caption)] : [], note: source.startsWith('data:') ? string(args.mimeType) : source }
       },
       run: async (args, signal) => {
         const file = await readFile(await download(mediaSource(args), signal))
         signal.throwIfAborted()
-        await updateTalk(string(args.talkId), (talk) => addItems(talk, [mediaItem(file, string(args.caption))], place(talk, args.beforeId)), [file])
+        await updateTalk(string(args.talkId), (talk) => addMedia(talk, file, string(args.caption), args.itemId === undefined ? undefined : preparedOf(talk, args.itemId), place(talk, args.beforeId)), [file])
         return { added: 1 }
       },
     },
     {
       name: 'edit',
       definition: {
-        title: 'Edit a message',
-        description: 'Replace the Markdown (or the caption) of one prepared message. The text is not split.',
-        inputSchema: schema({ talkId: id, itemId: id, markdown }, ['talkId', 'itemId', 'markdown']),
+        title: 'Edit a message or slide',
+        description: `Replace one message (or the caption of an image or video) with Markdown, which is not split, or one slide with Markdown or with slide: its JSON as get returns it, changed as needed. Markdown cannot keep diagrams and images. ${BLOCK_SHAPES}`,
+        inputSchema: schema({ talkId: id, itemId: id, markdown, slide: { type: 'object' } }, ['talkId', 'itemId']),
         annotations: { readOnlyHint: false, destructiveHint: true },
       },
       preview: async (args) => {
         const talk = await talkOf(args)
-        return { talk: talk.meta.title, messages: [string(args.markdown)], note: preparedOf(talk, args.itemId).text }
+        const next = edited(talk, args)
+        return { talk: talk.meta.title, messages: [itemMarkdown(itemOf(next, args.itemId))], note: itemMarkdown(itemOf(talk, args.itemId)) }
       },
       run: async (args) => {
-        await updateTalk(string(args.talkId), (talk) => editItem(talk, preparedOf(talk, args.itemId).id, string(args.markdown)))
+        await updateTalk(string(args.talkId), (talk) => edited(talk, args))
         return { edited: 1 }
       },
     },
     {
       name: 'delete',
       definition: {
-        title: 'Delete messages',
-        description: 'Delete prepared messages from a presentation.',
+        title: 'Delete messages or slides',
+        description: 'Delete messages or slides that the audience has not seen.',
         inputSchema: schema({ talkId: id, itemIds: { type: 'array', items: id, minItems: 1, maxItems: 500 } }, ['talkId', 'itemIds']),
         annotations: { readOnlyHint: false, destructiveHint: true },
       },
       preview: async (args) => {
         const talk = await talkOf(args)
-        return { talk: talk.meta.title, messages: (args.itemIds as string[]).map((itemId) => { const item = preparedOf(talk, itemId); return item.text || item.kind }) }
+        return { talk: talk.meta.title, messages: (args.itemIds as string[]).map((itemId) => { const item = preparedOf(talk, itemId); return itemMarkdown(item) || item.kind }) }
       },
       run: async (args) => {
         const ids = [...new Set(args.itemIds as string[])]

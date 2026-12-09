@@ -5,6 +5,7 @@ import './styles/global.css'
 import { App } from './app.tsx'
 import { parseLinkHash } from './features/chat/model'
 import { isStageWindow } from './features/present/stageSync'
+import { initDecks } from './lib/kv'
 import { claimWindowNodeId } from './lib/mistNode'
 import { writeAppManifest } from '@tik-choco/mistseed/manifest'
 import { BUS_VERSION } from '@tik-choco/mistseed/bus'
@@ -41,7 +42,9 @@ if (isStageWindow()) {
     document.getElementById('app')!,
   )
 } else {
-  render(<App />, document.getElementById('app')!)
+  // The tabs need the decks at once.
+  void initDecks().catch((error) => console.error('tc-presenter: the decks could not be loaded', error))
+    .then(() => render(<App />, document.getElementById('app')!))
 
   // Vault sync and shared talks keep running whichever tab is open.
   void import('./lib/vault').catch((error) => console.error('tc-presenter: MistVault failed to start', error))

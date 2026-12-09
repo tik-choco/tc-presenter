@@ -6,105 +6,179 @@ import { chromium } from 'playwright-core'
 import { noBrowser, setup, until } from './lib/cli.mjs'
 
 const { at, exec, start, library } = await setup('cli-present-test', { engine: true })
-fs.writeFileSync(at('dummy.mp4'), '0123456789')
+// 1x1 pixel.
+fs.writeFileSync(at('dot.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
 
 async function serve(dir, args) {
   const process = start(dir, [...args, '--json'])
   await until(() => process.child.exitCode !== null || process.out.stdout.includes('\n'), 'the server')
   assert.equal(process.child.exitCode, null, process.out.stderr)
-  return { ...process, url: JSON.parse(process.out.stdout).url }
+  return { ...process, url: JSON.parse(process.out.stdout.split('\n')[0]).url }
 }
 
-test('messages are sent, taken back and saved as HTML', () => {
-  const { run, fails } = library('steps')
-  const { talkId } = run(['create', 'Talk', '-'], 'First. SECRET.')
-  run(['next', talkId])
-  run(['html', talkId, at('sent.html')])
-  assert.match(fs.readFileSync(at('sent.html'), 'utf8'), /First\./)
-  assert.doesNotMatch(fs.readFileSync(at('sent.html'), 'utf8'), /SECRET/)
-  fails(['html', talkId, at('sent.html')], /--force/)
-  run(['html', talkId, at('all.html'), '--all'])
-  assert.match(fs.readFileSync(at('all.html'), 'utf8'), /SECRET/)
-  run(['back', talkId])
-  fails(['back', talkId], /./)
-  run(['next', talkId])
-  run(['end', talkId])
-  fails(['next', talkId], /ended/)
-  run(['resume', talkId])
-  run(['next', talkId])
-  fails(['next', talkId], /./)
-})
+/** Half a second of a tone. */
+function wav() {
+  const rate = 8000
+  const samples = Buffer.alloc(rate)
+  for (let i = 0; i < rate / 2; i += 1) samples.writeInt16LE(Math.round(8000 * Math.sin(i / 3)), i * 2)
+  const head = Buffer.alloc(44)
+  head.write('RIFF', 0); head.writeUInt32LE(36 + samples.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22)
+  head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(samples.length, 40)
+  return Buffer.concat([head, samples])
+}
 
-test('a chat-style talk is saved as PDF', { skip: noBrowser, timeout: 120_000 }, () => {
-  const { run } = library('steps-pdf')
-  const { talkId } = run(['create', 'Talk', '-'], 'First.')
-  run(['pdf', talkId, at('talk.pdf'), '--all'])
-  assert.equal(fs.readFileSync(at('talk.pdf')).subarray(0, 4).toString(), '%PDF')
-})
-
-test('the audience page shows sent messages only, to this machine', async () => {
-  const { run } = library('serve')
-  const { talkId } = run(['create', 'Talk', '-'], 'First. SECRET.')
-  run(['add-media', talkId, at('dummy.mp4')])
-  const server = await serve('serve', ['present', talkId])
-  const preview = await serve('serve', ['preview', talkId])
-  const page = async ({ url }) => (await fetch(url)).text()
-  assert.doesNotMatch(await page(server), /First|SECRET/)
-  run(['next', talkId])
-  assert.match(await page(server), /First/)
-  assert.doesNotMatch(await page(server), /SECRET/)
-  assert.match(await page(preview), /SECRET/)
-
-  const file = /\/files\/[^"]+/.exec(await page(preview))[0]
-  assert.equal((await fetch(new URL(file, server.url))).status, 404, 'a file that was not sent yet')
-  const part = await fetch(new URL(file, preview.url), { headers: { Range: 'bytes=2-4' } })
-  assert.deepEqual([part.status, part.headers.get('content-range'), await part.text()], [206, 'bytes 2-4/10', '234'])
-  assert.equal((await fetch(preview.url, { method: 'POST' })).status, 405)
-  const status = await new Promise((resolve) => http.get(preview.url, { headers: { Host: 'example.com' } }, (response) => { response.resume(); resolve(response.statusCode) }))
-  assert.equal(status, 403)
-  for (const process of [server, preview]) assert.equal((await process.stop()).status, 0)
-})
-
-test('an open audience page follows the talk', { skip: noBrowser, timeout: 60_000 }, async () => {
-  const { run } = library('follow')
-  const { talkId } = run(['create', 'Talk', '-'], 'First. Second.')
-  const server = await serve('follow', ['present', talkId])
-  const browser = await chromium.launch({ executablePath: process.env.TC_PRESENTER_BROWSER })
-  try {
-    const page = await browser.newPage()
-    await page.goto(server.url)
-    const shown = (texts) => page.waitForFunction((expected) => [...document.querySelectorAll('.ct-item')].map((item) => item.textContent.trim().match(/First|Second/)?.[0]).join() === expected, texts, { timeout: 10_000 })
-    await shown('')
-    for (const [command, texts] of [['next', 'First'], ['next', 'First,Second'], ['back', 'First']]) {
-      run([command, talkId])
-      await shown(texts)
-    }
-  } finally {
-    await browser.close()
-    await server.stop()
-  }
-})
-
-test('sent messages reach TC Streaming', async () => {
+/** Records every request; `answer` may send another response than an empty one. */
+async function listen(answer = (request, response) => response.end('{}')) {
   const received = []
-  const streaming = http.createServer(async (request, response) => {
+  const server = http.createServer(async (request, response) => {
     let body = ''
     for await (const part of request) body += part
     if (request.method === 'POST') received.push([request.url, JSON.parse(body)])
-    response.end('{}')
+    answer(request, response)
   })
-  await new Promise((resolve) => streaming.listen(0, '127.0.0.1', resolve))
-  after(() => { streaming.close(); streaming.closeAllConnections() })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  after(() => { server.close(); server.closeAllConnections() })
+  return { received, url: `http://127.0.0.1:${server.address().port}` }
+}
+
+/** What the served page gets first, and after every change. */
+async function state(url) {
+  const response = await fetch(new URL('/events', url))
+  const reader = response.body.getReader()
+  let text = ''
+  while (!text.includes('\n\n')) text += Buffer.from((await reader.read()).value).toString()
+  await reader.cancel()
+  return JSON.parse(text.slice(6))
+}
+
+for (const format of ['chat', 'slides']) {
+  const [script, options] = format === 'chat' ? ['First. SECRET.', []] : ['## First\n\n<!-- note -->\n\n## SECRET', ['--slides']]
+
+  test(`a ${format} is stepped through from the command line`, () => {
+    const { run, fails } = library(`steps-${format}`)
+    const { talkId } = run(['create', 'Talk', '-', ...options], script)
+    fails(['back', talkId], /Nothing has been shown/)
+    assert.match(run(['next', talkId]).last.markdown, /First/)
+    assert.match(run(['next', talkId]).last.markdown, /SECRET/)
+    fails(['next', talkId], /Nothing is left/)
+    const { last, next } = run(['back', talkId])
+    assert.match(last.markdown, /First/)
+    assert.match(next.markdown, /SECRET/)
+    run(['end', talkId])
+    fails(['next', talkId], /ended/)
+    assert.deepEqual([run(['resume', talkId]).status, run(['next', talkId]).prepared], ['live', 0])
+    const { status, sent, prepared } = run(['restart', talkId])
+    assert.deepEqual([status, sent, prepared], ['draft', 0, 2])
+  })
+
+  test(`the page of a ${format} gets only what was shown, and only on this machine`, async () => {
+    const { run } = library(`serve-${format}`)
+    const { talkId } = run(['create', 'Talk', '-', ...options], script)
+    run(['add-media', talkId, at('dot.png')])
+    const server = await serve(`serve-${format}`, ['present', talkId])
+    const preview = await serve(`serve-${format}`, ['preview', talkId])
+    const seen = async ({ url }) => JSON.stringify(await state(url))
+    assert.doesNotMatch(await seen(server), /First|SECRET|note/)
+    run(['next', talkId])
+    assert.match(await seen(server), /First/)
+    assert.doesNotMatch(await seen(server), /SECRET|"note"/)
+    assert.match(await seen(preview), /SECRET/)
+
+    const file = `/files/${encodeURIComponent(/f:[0-9a-f]{64}/.exec(await seen(preview))[0])}`
+    assert.equal((await fetch(new URL(file, server.url))).status, 404, 'a file that was not shown yet')
+    const image = await fetch(new URL(file, preview.url))
+    assert.deepEqual([image.headers.get('content-type'), Buffer.from(await image.arrayBuffer())], ['image/png', fs.readFileSync(at('dot.png'))])
+    assert.equal((await fetch(preview.url, { method: 'POST' })).status, 405)
+    for (const path of ['/assets/..%2findex.html', '/assets/../../main.js', '/sound/1', '/x']) assert.equal((await fetch(new URL(path, preview.url))).status, 404, path)
+    const status = await new Promise((resolve) => http.get(preview.url, { headers: { Host: 'example.com' } }, (response) => { response.resume(); resolve(response.statusCode) }))
+    assert.equal(status, 403)
+    for (const process of [server, preview]) assert.equal((await process.stop()).status, 0)
+  })
+
+  test(`an open page follows a ${format}`, { skip: noBrowser, timeout: 60_000 }, async () => {
+    const { run } = library(`follow-${format}`)
+    const { talkId } = run(['create', 'Talk', '-', ...options], script)
+    const server = await serve(`follow-${format}`, ['present', talkId])
+    const browser = await chromium.launch({ executablePath: process.env.TC_PRESENTER_BROWSER })
+    try {
+      const page = await browser.newPage()
+      await page.goto(server.url)
+      const shown = (text) => page.waitForFunction((expected) => [...document.querySelectorAll('.ct-item, .slide-canvas')].map((item) => item.textContent.match(/First|SECRET/)?.[0]).join() === expected, text, { timeout: 10_000 })
+      await shown('')
+      for (const [command, text] of [['next', 'First'], ['next', format === 'chat' ? 'First,SECRET' : 'SECRET'], ['back', 'First']]) {
+        run([command, talkId])
+        await shown(text)
+      }
+    } finally {
+      await browser.close()
+      await server.stop()
+    }
+  })
+
+  test(`a ${format} presents itself, with a voice and subtitles`, { skip: noBrowser, timeout: 60_000 }, async () => {
+    const ai = await listen((request, response) => response.writeHead(200, { 'Content-Type': 'audio/wav' }).end(wav()))
+    const streaming = await listen()
+    const { run } = library(`auto-${format}`)
+    const { talkId } = run(['create', 'Talk', '-', ...options], format === 'chat' ? '**One.**\n\nTwo.' : '# Cover\n\n<!-- One. Two. -->\n\n## No notes')
+    const server = await serve(`auto-${format}`, ['present', talkId, '--auto', '--speak', '--voice', 'dummy', '--ai-url', `${ai.url}/v1`, '--subtitles', '--streaming-url', streaming.url])
+    const browser = await chromium.launch({ executablePath: process.env.TC_PRESENTER_BROWSER, args: ['--autoplay-policy=no-user-gesture-required'] })
+    try {
+      const page = await browser.newPage()
+      const played = []
+      await page.exposeFunction('played', (seconds) => played.push(seconds))
+      await page.addInitScript(() => {
+        const { play } = HTMLMediaElement.prototype
+        HTMLMediaElement.prototype.play = function () { this.onended = () => window.played(this.currentTime); return play.call(this) }
+      })
+      assert.equal(run(['get', talkId]).status, 'draft', 'nothing begins before the page is there')
+      // As TC Streaming embeds a page.
+      await page.setContent(`<iframe src="${server.url}" sandbox="allow-scripts allow-same-origin allow-forms" allow="autoplay; encrypted-media" style="width:800px;height:450px"></iframe>`)
+      const { status, stdout, stderr } = await server.done
+      assert.equal(status, 0, stderr)
+      assert.deepEqual(stdout.trim().split('\n').slice(1).map((text) => Object.keys(JSON.parse(text))[0]), ['shown', 'shown', 'status'])
+      assert.deepEqual(played, [0.5, 0.5], 'both sounds are heard to the end')
+      assert.match(await page.frames()[1].locator('body').innerText(), format === 'chat' ? /Two/ : /No notes/, 'the last picture stays')
+    } finally {
+      await browser.close()
+    }
+    assert.deepEqual(ai.received.map(([path, { input, voice }]) => [path, input, voice]), [['/v1/audio/speech', 'One.', 'dummy'], ['/v1/audio/speech', 'Two.', 'dummy']])
+    assert.deepEqual(streaming.received.map(([path, { text }]) => [path, text]), [['/subtitle', 'One.'], ['/subtitle', 'Two.']])
+    assert.equal(run(['get', talkId]).status, 'ended')
+  })
+}
+
+test('a chat is saved as a web page and as PDF', { skip: noBrowser, timeout: 120_000 }, () => {
+  const { run, fails } = library('save')
+  const { talkId } = run(['create', 'Talk', '-'], 'First. SECRET.')
+  run(['next', talkId])
+  run(['export', talkId, at('sent.html'), '--sent'])
+  assert.match(fs.readFileSync(at('sent.html'), 'utf8'), /First\./)
+  assert.doesNotMatch(fs.readFileSync(at('sent.html'), 'utf8'), /SECRET/)
+  fails(['export', talkId, at('sent.html')], /--force/)
+  run(['export', talkId, at('all.html')])
+  assert.match(fs.readFileSync(at('all.html'), 'utf8'), /SECRET/)
+  assert.equal(run(['get', talkId]).sent, 1, 'saving does not send anything')
+  run(['export', talkId, at('talk.pdf')])
+  assert.equal(fs.readFileSync(at('talk.pdf')).subarray(0, 4).toString(), '%PDF')
+})
+
+test('the avatar of TC Streaming speaks what is sent from now on', async () => {
+  const ai = await listen((request, response) => response.writeHead(200, { 'Content-Type': 'audio/wav' }).end(wav()))
+  const streaming = await listen((request, response) => response.writeHead(200, { 'X-Avatar-Connected': 'true' }).end())
   const { run, fails } = library('streaming')
   const { talkId } = run(['create', 'Talk', '-'], 'Before.\n\n**After.**')
   run(['next', talkId])
-  const url = `http://127.0.0.1:${streaming.address().port}`
-  const server = await serve('streaming', ['present', talkId, '--subtitles', '--avatar', '--streaming-url', url])
+  const server = await serve('streaming', ['present', talkId, '--speak', '--ai-url', ai.url, '--avatar', '--streaming-url', streaming.url])
   run(['next', talkId])
-  await until(() => received.length === 2, 'the message', 10_000)
-  assert.deepEqual(received.map(([path, { text }]) => [path, text]), [['/subtitle', 'After.'], ['/avatar', 'After.']])
+  await until(() => streaming.received.length, 'the message', 10_000)
+  const [[path, { text, audioBase64 }]] = streaming.received
+  assert.deepEqual([path, text, audioBase64], ['/avatar', 'After.', wav().toString('base64')])
   assert.equal((await server.stop()).status, 0)
+
+  run(['restart', talkId])
   fails(['present', talkId, '--subtitles', '--streaming-url', 'http://127.0.0.1:1'], /does not answer/)
+  fails(['present', talkId, '--speak', '--ai-url', 'http://127.0.0.1:1'], /could not be read aloud/)
+  fails(['present', talkId, '--now'], /--auto/)
 })
 
 test('an MCP client reads and edits the presentations', () => {

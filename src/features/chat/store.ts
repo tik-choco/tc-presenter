@@ -1,4 +1,4 @@
-// IndexedDB persistence for chat-style talks. Every edit is one read-modify-
+// IndexedDB persistence for presentations. Every edit is one read-modify-
 // write transaction, so rapid edits and edits from several tabs never
 // overwrite each other. Unlike lib/kv.ts, failures are thrown so the UI can
 // report that something was not saved.
@@ -79,7 +79,8 @@ async function transact<T>(mode: IDBTransactionMode, work: (tx: IDBTransaction) 
 
 const listeners = new Set<() => void>()
 const editListeners = new Set<() => void>()
-const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('tc-presenter-talks-v1')
+// Without a database (in the CLI) there is nothing to tell, and the channel would keep the process running.
+const channel = typeof BroadcastChannel === 'undefined' || typeof indexedDB === 'undefined' ? null : new BroadcastChannel('tc-presenter-talks-v1')
 const emit = () => { for (const listener of [...listeners]) listener() }
 const notifyEdit = () => { for (const listener of [...editListeners]) listener() }
 // The audience window has no vault of its own; the app's windows save its edits.
@@ -123,8 +124,11 @@ export const readState = (): Promise<TalkState> => transact('readonly', readAll,
 export const listTalks = async (): Promise<Talk[]> => (await readState()).talks
 export const getTalk = (id: string): Promise<Talk | undefined> => transact('readonly', (tx) => done(tx.objectStore('talks').get(id)), ['talks'])
 
-export async function addTalk(talk: Talk): Promise<void> {
-  await transact('readwrite', async (tx) => { tx.objectStore('talks').add(normalizeTalk(talk)) }, ['talks'])
+export async function addTalk(talk: Talk, files: AssetData[] = []): Promise<void> {
+  await transact('readwrite', async (tx) => {
+    tx.objectStore('talks').add(normalizeTalk(talk))
+    for (const { asset, blob } of files) tx.objectStore('assets').put(blob, asset.id)
+  }, ['talks', 'assets'])
   // Best effort: ask the browser not to evict talks when the disk fills up.
   void navigator.storage?.persist?.().catch(() => {})
   changed(true)

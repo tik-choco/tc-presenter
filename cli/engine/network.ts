@@ -1,11 +1,13 @@
 // The app's own sharing and vault, on a browser that starts empty: the library
 // of the CLI is copied in, and every change goes both ways by merging.
-import { parseLinkHash, publicAssets, talkAssets } from '../../src/features/chat/model'
+import { parseLinkHash, publicAssets, talkAssets, toPublic } from '../../src/features/chat/model'
 import type { PublicAsset, PublicTalk, TalkLink, TalkState } from '../../src/features/chat/model'
-import { applyState, getAsset, hasAsset, putAsset, readState, subscribe, updateShare } from '../../src/features/chat/store'
+import { dataUri } from '../../src/features/chat/assets'
+import { applyState, getAsset, getShare, getTalk, hasAsset, putAsset, readState, subscribe, updateShare } from '../../src/features/chat/store'
 import { shareStatus, startShareHost, subscribeShareStatus } from '../../src/features/chat/share'
 import { followTalk } from '../../src/features/chat/viewer'
 import { useRelays } from '../../src/lib/mistNode'
+import { fetchAsset } from './files'
 
 /** Functions of the CLI (cli/network.ts) that the page can call. */
 declare global {
@@ -23,8 +25,8 @@ export async function load(state: TalkState, edited: boolean): Promise<void> {
   // Files first, so that a talk is never announced before its files are there.
   for (const { id, mime } of state.talks.flatMap(talkAssets)) {
     if (await hasAsset(id)) continue
-    const response = await fetch(`/files/${encodeURIComponent(id)}`)
-    if (response.ok) await putAsset(id, new Blob([await response.arrayBuffer()], { type: mime }))
+    const file = await fetchAsset(id)
+    if (file) await putAsset(id, new Blob([file], { type: mime }))
   }
   await applyState(state, edited)
 }
@@ -37,15 +39,15 @@ export async function share(talkId: string, { link, privateKey, rev }: ShareKeys
   startShareHost()
 }
 
-async function base64(blob: Blob): Promise<string> {
-  const reader = new FileReader()
-  await new Promise((resolve, reject) => { reader.onload = resolve; reader.onerror = () => reject(reader.error); reader.readAsDataURL(blob) })
-  return (reader.result as string).split(',')[1] ?? ''
+/** Whether the latest state of the talk was announced. */
+export async function isAnnounced(talkId: string): Promise<boolean> {
+  const [share, talk] = await Promise.all([getShare(talkId), getTalk(talkId)])
+  return !!share?.head && !!talk && share.source === JSON.stringify(toPublic(talk))
 }
 
 export async function readAsset(id: string): Promise<string | null> {
   const blob = await getAsset(id)
-  return blob ? base64(blob) : null
+  return blob ? (await dataUri(blob)).split(',')[1] ?? '' : null
 }
 
 /** Resolves once the talk and all of its files have arrived. */

@@ -3,10 +3,10 @@ import { ArrowDown, UserRound } from 'lucide-preact'
 import { memo } from 'preact/compat'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { t } from '../../i18n'
+import { assetSource } from './assets'
 import { renderMarkdown } from './markdown'
 import { sizeStyle } from './model'
 import type { Asset, ItemKind, PublicTalk } from './model'
-import { getAsset, subscribe } from './store'
 import './timeline.css'
 
 /** Object URL of a stored file; stays null until the file reaches this device. */
@@ -17,13 +17,13 @@ export function useAssetUrl(asset: Asset | null): string | null {
     if (!id) return
     let created: string | null = null
     let closed = false
-    const load = () => void getAsset(id).then((blob) => {
+    const load = () => void assetSource.get(id).then((blob) => {
       if (closed || created || !blob) return
       created = URL.createObjectURL(blob)
       setUrl(created)
     }).catch(() => {})
     load()
-    const unsubscribe = subscribe(() => { if (!created) load() })
+    const unsubscribe = assetSource.subscribe(() => { if (!created) load() })
     return () => {
       closed = true
       unsubscribe()

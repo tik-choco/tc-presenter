@@ -35,7 +35,8 @@ function withDefaultTimeout(signal: AbortSignal | undefined, timeoutMs: number):
 export async function synthesizeSpeech(params: {
   connection: VoiceConnection
   model: string
-  voice: string
+  /** Left out, the endpoint decides; only some (such as mistl's) have a default. */
+  voice?: string
   text: string
   speed?: number
   responseFormat?: string
@@ -63,7 +64,7 @@ export async function synthesizeSpeech(params: {
     body: JSON.stringify({
       model: params.model.trim(),
       input: params.text,
-      voice: params.voice.trim() || 'alloy',
+      ...(params.voice === undefined ? {} : { voice: params.voice.trim() || 'alloy' }),
       ...(isTtsResponseFormat(params.responseFormat) ? { response_format: params.responseFormat } : {}),
       ...(isTtsSpeed(speed) ? { speed } : {}),
     }),

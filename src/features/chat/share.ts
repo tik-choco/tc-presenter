@@ -76,7 +76,7 @@ async function publish(host: Host): Promise<void> {
     cids[id] = await store('tc-presenter-talk-file', await encrypt(link.secret, new Uint8Array(await blob.arrayBuffer())))
   }
   const locate = (asset: PublicAsset | null) => asset && { ...asset, cid: cids[asset.id] }
-  const snapshot: PublicTalk = { ...view, image: locate(view.image), items: view.items.map((item) => ({ ...item, asset: locate(item.asset) })) }
+  const snapshot: PublicTalk = { ...view, image: locate(view.image), items: view.items.map((item) => ({ ...item, asset: locate(item.asset) })), ...(view.files ? { files: view.files.map((file) => locate(file)!) } : {}) }
   const cid = await store('tc-presenter-talk', await encrypt(link.secret, new TextEncoder().encode(JSON.stringify(snapshot))))
   const rev = host.share.rev + 1
   const head = await signHead(privateKey, link.room, rev, cid)

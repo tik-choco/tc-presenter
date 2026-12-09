@@ -336,9 +336,8 @@ export interface ImageRefBlock {
   kind: 'imageRef'
   caption: string // required — what the image shows
   source?: SlideCitation // required whenever the image is external (matches existing citation rules)
-  /** Id into lib/imageStore.ts (IndexedDB-backed). When set, the renderer
-   * shows the stored image instead of the caption placeholder. Never a data
-   * URI — Deck JSON lives in localStorage and must stay small. */
+  /** Names a file stored with the presentations (see lib/imageStore.ts). When
+   * set, the renderer shows it instead of the caption placeholder. */
   assetId?: string
   /** Vision-LLM-generated description of what the image shows — feeds the
    * text-only LLM pipeline (generation/refine/evaluation) and doubles as the
@@ -762,6 +761,8 @@ export interface PresentPlayerProps {
   autoPlay?: boolean
   /** Offers a path to start a deck on the final slide of the built-in sample. */
   onEditCopy?: () => void
+  /** Called with the slide that is shown, also the first one. */
+  onSlide?: (slideId: string) => void
   /** Use browser speech and the timing fallback regardless of voice settings. */
   browserNarrationOnly?: boolean
   /** Model reference; omitted uses the configured task or shared default. */

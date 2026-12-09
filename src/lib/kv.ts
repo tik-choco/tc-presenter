@@ -1,123 +1,182 @@
-// Deck persistence, localStorage-backed for now (see PLAN.md: "大物のみ mist
-// KV は後回し可"). Keeps a small index (`tc-presenter:decks`, an array of
-// DeckSummary) alongside one full Deck per key (`tc-presenter:deck:<id>`),
-// so listDecks() for the picker UI never has to load every deck's full slide
-// bodies. All writes go through safeSetItem (lib/safeStorage.ts) so a full
-// shared-origin quota degrades gracefully instead of throwing.
-//
-// Defensive-parse throughout (never throws): a corrupted index entry or deck
-// record is dropped rather than surfaced as an app crash, matching every
-// other vendored lib/*.ts module's convention in this codebase.
-
+// The slide decks of the app. They are presentations like the chat-style ones
+// (features/chat/store.ts), so MistVault, sharing, AI agents and the CLI work
+// with them too. This module keeps them in memory as `Deck`s for the editor and
+// the player, which need them at once, and writes changes in the background.
+import { applyDeck, fromDeck, sameDeck, toDeck } from '../features/chat/deck'
+import { addTalk, deleteTalk, getTalk, listTalks, subscribe, updateTalk } from '../features/chat/store'
+import { parseAssetRef, parseState } from '../features/chat/model'
+import { collectImageAssetIds, getImageAsset, newImageFiles, putImageAsset } from './imageStore'
 import { safeSetItem } from './safeStorage'
 import type { Deck, DeckSummary } from '../types'
 
-const INDEX_KEY = 'tc-presenter:decks'
 const LAST_ACTIVE_KEY = 'tc-presenter:last-active-deck'
 
-function deckKey(id: string): string {
-  return `tc-presenter:deck:${id}`
+const decks = new Map<string, Deck>()
+/** What is stored of them. Edits are the difference to it, so others' edits survive. */
+const saved = new Map<string, Deck>()
+const listeners = new Set<() => void>()
+let failure = ''
+
+const emit = () => { for (const listener of [...listeners]) listener() }
+
+/** Decks that appeared, changed or went away without `saveDeck` and `deleteDeck`, and failures to save. */
+export function subscribeDecks(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
 }
 
-function isDeckSummary(value: unknown): value is DeckSummary {
-  if (value === null || typeof value !== 'object') return false
-  const record = value as Record<string, unknown>
-  return (
-    typeof record.id === 'string' &&
-    typeof record.title === 'string' &&
-    typeof record.lang === 'string' &&
-    typeof record.slideCount === 'number' &&
-    typeof record.updatedAt === 'string'
-  )
+/** Why the last change could not be saved, or ''. */
+export const deckFailure = () => failure
+
+// ---- Reading --------------------------------------------------------------
+
+/** Must be called once before the app starts. */
+export async function initDecks(): Promise<void> {
+  subscribe(() => void refresh())
+  await importLegacyDecks()
+  await refresh()
+  void moveLegacyImages()
 }
 
-function loadIndex(): DeckSummary[] {
-  try {
-    const raw = localStorage.getItem(INDEX_KEY)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter(isDeckSummary)
-  } catch {
-    return []
+let turn = 0
+async function refresh(): Promise<void> {
+  const mine = ++turn
+  const talks = await listTalks().catch((error) => { report(error); return null })
+  if (!talks || mine !== turn) return
+  let changed = false
+  const stored = new Map(talks.filter((talk) => talk.meta.deck).map((talk) => [talk.id, talk]))
+  for (const id of [...decks.keys()]) if (!stored.has(id) && !writes.has(id)) { decks.delete(id); saved.delete(id); changed = true }
+  for (const [id, talk] of stored) {
+    if (writes.has(id)) continue
+    const deck = toDeck(talk)
+    saved.set(id, deck)
+    const current = decks.get(id)
+    if (current && sameDeck(current, deck)) continue
+    decks.set(id, deck)
+    changed = true
   }
+  if (changed) emit()
 }
 
-function saveIndex(index: DeckSummary[]): void {
-  safeSetItem(INDEX_KEY, JSON.stringify(index))
-}
-
-function summarize(deck: Deck): DeckSummary {
-  return {
-    id: deck.id,
-    title: deck.title,
-    lang: deck.lang,
-    slideCount: deck.slides.length,
-    updatedAt: deck.updatedAt,
-  }
-}
-
-/** Lightweight listing (no slide bodies) for pickers, sorted most-recently-updated first. */
+/** Lightweight listing for pickers, sorted most-recently-updated first. */
 export function listDecks(): DeckSummary[] {
-  return [...loadIndex()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return [...decks.values()].map(({ id, title, lang, slides, updatedAt }) => ({ id, title, lang, slideCount: slides.length, updatedAt })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
-/** Loads a full deck by id. Returns null if missing or malformed (never throws). */
-export function loadDeck(id: string): Deck | null {
-  try {
-    const raw = localStorage.getItem(deckKey(id))
-    if (!raw) return null
-    // Deep structural validation of every Slide field is deliberately not
-    // done here (the shape is large and this module has no evaluator-grade
-    // sanitizer) — a corrupt individual deck record fails soft as null via
-    // the catch below rather than crashing, but a *malformed-but-parseable*
-    // JSON blob would pass through as-is. Callers that render untrusted decks
-    // should treat this the same as any other same-origin localStorage read.
-    return JSON.parse(raw) as Deck
-  } catch {
-    return null
-  }
-}
+export const loadDeck = (id: string): Deck | null => decks.get(id) ?? null
 
 export function rememberActiveDeck(id: string): void {
   safeSetItem(LAST_ACTIVE_KEY, id)
 }
 
 export function loadDeckToResume(): Deck | null {
-  const decks = listDecks()
-  let lastActiveId: string | null
+  let lastActiveId: string | null = null
   try {
     lastActiveId = localStorage.getItem(LAST_ACTIVE_KEY)
   } catch {
-    return null
+    // Fall back to the newest one.
   }
-
-  const lastActive = decks.find(({ id }) => id === lastActiveId)
-  const candidates = lastActive ? [lastActive, ...decks.filter(({ id }) => id !== lastActiveId)] : decks
-  for (const { id } of candidates) {
-    const deck = loadDeck(id)
-    if (deck?.id === id && Array.isArray(deck.slides)) return deck
-  }
-  return null
+  return loadDeck(lastActiveId ?? '') ?? loadDeck(listDecks()[0]?.id ?? '')
 }
 
-/** Persists `deck` (full record + index summary), stamping nothing itself —
- * callers are responsible for setting `updatedAt` before calling this. */
+// ---- Writing --------------------------------------------------------------
+
+/** Decks being written. `next` is what the user has made of it since; null deletes it. `failed`: to be tried again with the next edit. */
+const writes = new Map<string, { next?: Deck | null; failed?: boolean }>()
+
+function report(error: unknown): void {
+  console.error('tc-presenter: a deck could not be saved', error)
+  failure = error instanceof Error ? error.message : String(error)
+  emit()
+}
+
+async function write(id: string, before: Deck | undefined, after: Deck | null): Promise<void> {
+  if (!after) {
+    // Loaded when it is needed, as it brings the network with it.
+    await (await import('../features/chat/share')).stopSharing(id)
+    await deleteTalk(id)
+    return
+  }
+  const files = await newImageFiles(after, before)
+  if (before) await updateTalk(id, (talk) => applyDeck(talk, before, after), files)
+  else await addTalk(fromDeck(after), files)
+}
+
+function queue(id: string, after: Deck | null): void {
+  const running = writes.get(id)
+  if (running && !running.failed) { running.next = after; return }
+  const entry: { next?: Deck | null; failed?: boolean } = { next: after }
+  writes.set(id, entry)
+  void (async () => {
+    while (entry.next !== undefined) {
+      const next = entry.next
+      entry.next = undefined
+      try {
+        await write(id, saved.get(id), next)
+        if (next) saved.set(id, next)
+        else saved.delete(id)
+        entry.failed = false
+      } catch (error) {
+        entry.failed = true
+        if (entry.next === undefined) { report(error); return }
+      }
+    }
+    writes.delete(id)
+    if (failure) { failure = ''; emit() }
+    await refresh()
+  })()
+}
+
+/** Callers are responsible for setting `updatedAt`. */
 export function saveDeck(deck: Deck): void {
-  safeSetItem(deckKey(deck.id), JSON.stringify(deck))
-
-  const index = loadIndex()
-  const next = index.filter((entry) => entry.id !== deck.id)
-  next.push(summarize(deck))
-  saveIndex(next)
+  decks.set(deck.id, deck)
+  queue(deck.id, deck)
 }
 
-/** Removes a deck's full record and its index entry. Never throws. */
 export function deleteDeck(id: string): void {
+  decks.delete(id)
+  queue(id, null)
+}
+
+// ---- Decks of earlier versions ----------------------------------------------
+
+/** They were in localStorage: one record per deck and an index of them. */
+async function importLegacyDecks(): Promise<void> {
+  const PREFIX = 'tc-presenter:deck:'
+  let keys: string[] = []
   try {
-    localStorage.removeItem(deckKey(id))
+    keys = Object.keys(localStorage).filter((key) => key.startsWith(PREFIX))
   } catch {
-    // best-effort, matches safeSetItem's never-throw contract
+    return
   }
-  saveIndex(loadIndex().filter((entry) => entry.id !== id))
+  for (const key of keys) {
+    try {
+      const deck = JSON.parse(localStorage.getItem(key)!) as Deck
+      // Validated like a deck from elsewhere, because it will be sent elsewhere.
+      const [talk] = parseState({ talks: [fromDeck(deck)], deleted: [] }).talks
+      if (!(await getTalk(talk.id))) await addTalk(talk)
+      localStorage.removeItem(key)
+    } catch (error) {
+      console.error('tc-presenter: an older deck could not be taken over and stays where it was', key, error)
+    }
+  }
+  if (keys.length) localStorage.removeItem('tc-presenter:decks')
+}
+
+async function moveLegacyImages(): Promise<void> {
+  for (const { id } of listDecks()) {
+    const moved = new Map<string, string>()
+    for (const old of collectImageAssetIds(decks.get(id) ?? { slides: [] })) {
+      const uri = parseAssetRef(old) ? null : await getImageAsset(old)
+      const ref = uri && await putImageAsset(uri)
+      if (ref) moved.set(old, ref)
+    }
+    const deck = decks.get(id)
+    if (!moved.size || !deck) continue
+    saveDeck({
+      ...deck,
+      slides: deck.slides.map((slide) => (slide.blocks ? { ...slide, blocks: slide.blocks.map((block) => (block.kind === 'imageRef' && moved.has(block.assetId ?? '') ? { ...block, assetId: moved.get(block.assetId!) } : block)) } : slide)),
+    })
+    emit()
+  }
 }
