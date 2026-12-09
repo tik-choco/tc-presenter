@@ -36,7 +36,7 @@ export const PRESENT_HELP = `Presenting from this machine
       [--share] [--app-url <url>]       Also share it over the network, as the share command does
       [--subtitles] [--avatar] [--streaming-url <url>]
                                         Also pass what is said to TC Streaming (default: ${STREAMING_URL});
-                                        its avatar then speaks instead of the page
+                                        its avatar then speaks instead of the page, while its voice is on
   The server of present is for programs on this machine, such as TC Streaming or OBS:
     /            the page, with its sound         /subtitles  what is said, on a transparent page
     /state       where it is, as JSON              /feed       events: state, line, line-end, done, ended

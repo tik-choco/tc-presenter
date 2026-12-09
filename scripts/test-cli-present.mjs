@@ -181,6 +181,32 @@ test('the avatar of TC Streaming speaks what is sent from now on', async () => {
   fails(['present', talkId, '--now'], /--auto/)
 })
 
+test('the page keeps the sound when the avatar of TC Streaming has its voice off', async () => {
+  const ai = await listen((request, response) => response.writeHead(200, { 'Content-Type': 'audio/wav' }).end(wav()))
+  const streaming = await listen((request, response) => {
+    if (request.method === 'GET' && request.url === '/state') response.end(JSON.stringify({ avatar: { tts: { enabled: false } } }))
+    else response.writeHead(200, { 'X-Avatar-Connected': 'true' }).end()
+  })
+  const { run } = library('voice-off')
+  const { talkId } = run(['create', 'Talk', '-'], 'Before.\n\n**After.**\n\nLast.')
+  run(['next', talkId])
+  const server = await serve('voice-off', ['present', talkId, '--speak', '--ai-url', ai.url, '--avatar', '--streaming-url', streaming.url])
+  // What the page gets: it plays a sound that is named here.
+  const page = await fetch(new URL('/events', server.url))
+  const reader = page.body.getReader()
+  run(['next', talkId])
+  await until(() => streaming.received.length, 'the message', 10_000)
+  const [[path, { text, audioBase64 }]] = streaming.received
+  assert.deepEqual([path, text, audioBase64], ['/avatar', 'After.', undefined], 'the avatar only moves its mouth')
+  let events = ''
+  while (!/event: sound\ndata: \w/.test(events)) events += Buffer.from((await reader.read()).value).toString()
+  await reader.cancel()
+  run(['next', talkId])
+  await until(() => streaming.received.length > 1, 'the next message', 10_000)
+  const { stderr } = await server.stop()
+  assert.equal(stderr.match(/voice off/g)?.length, 1, 'said once')
+})
+
 test('an MCP client reads and edits the presentations', () => {
   const { run } = library('mcp')
   const { talkId } = run(['create', 'Talk', '-'], 'First.')

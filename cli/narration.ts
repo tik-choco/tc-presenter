@@ -7,7 +7,7 @@ import type { TalkItem } from '../src/features/chat/model'
 import { spokenText } from '../src/features/chat/slides'
 import { MIN_DWELL_MS, estimateNarrationMs } from '../src/features/present/timing'
 import type { NarrationState } from '../src/lib/agentTools/tools'
-import { aiEndpoint } from './ai'
+import { aiEndpoint, noAnswer } from './ai'
 import { note } from './command'
 import type { Values } from './command'
 import type { Store } from './store'
@@ -39,7 +39,10 @@ export async function setupSpeech(values: Values, pace: number): Promise<Speak> 
   const connection = aiEndpoint(values)
   const { synthesizeSpeech } = await import('../src/lib/tts')
   return async (text) => {
-    const blob = await synthesizeSpeech({ connection, model: String(values['speech-model'] ?? ''), voice: values.voice as string | undefined, text })
+    const blob = await synthesizeSpeech({ connection, model: String(values['speech-model'] ?? ''), voice: values.voice as string | undefined, text }).catch((error) => {
+      // fetch says no more than "fetch failed".
+      throw error instanceof TypeError ? new Error(noAnswer(connection.baseUrl)) : error
+    })
     const bytes = new Uint8Array(await blob.arrayBuffer())
     if (!bytes.length) throw new Error('the AI answered without sound')
     return { bytes, type: blob.type, ms: await durationOf(bytes) ?? estimateNarrationMs(text, pace) }

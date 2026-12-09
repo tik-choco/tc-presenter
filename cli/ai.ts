@@ -28,6 +28,9 @@ function memoryStorage(): Storage {
   }
 }
 
+/** What to do when nothing answers at `baseUrl`. */
+export const noAnswer = (baseUrl: string) => `No AI answers at ${baseUrl}. ${baseUrl === MISTL_URL ? 'Start mistl\'s with "mistl ai serve start", or set' : 'Check'} --ai-url`
+
 /** The API the options name, and a localStorage for the app's modules. */
 export function aiEndpoint(values: Values): Endpoint {
   const baseUrl = String(values['ai-url'] ?? (process.env.TC_PRESENTER_AI_URL || MISTL_URL)).replace(/\/+$/, '')
@@ -44,7 +47,7 @@ export async function setupAi(values: Values): Promise<{ problem: () => string }
   try {
     response = await fetch(`${baseUrl}/models`, { headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {}, signal: AbortSignal.timeout(15_000) })
   } catch {
-    throw new Error(`No AI answers at ${baseUrl}. ${baseUrl === MISTL_URL ? 'Start mistl\'s with "mistl ai serve start", or set' : 'Check'} --ai-url`)
+    throw new Error(noAnswer(baseUrl))
   }
   if (response.status === 401 || response.status === 403) throw new Error(`The AI at ${baseUrl} refused the key in $TC_PRESENTER_AI_KEY`)
   const list = await response.json().catch(() => null)

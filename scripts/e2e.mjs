@@ -291,6 +291,7 @@ for (const format of ['chat', 'slides']) {
     const socket = new WebSocket(`${server.replace('http', 'ws')}/ws?avatarAudio=1`)
     socket.onmessage = ({ data }) => received.push(JSON.parse(data))
     await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject })
+    await studio('avatar', 'set', '--voice', 'on')
     const { talkId } = await cli(dir, ['create', 'Spoken', '-', ...(format === 'slides' ? ['--slides'] : [])], script(format))
     const presenter = start(dir, ['present', talkId, '--auto', '--now', '--speak', '--ai-url', voice.url, '--subtitles', '--avatar', '--streaming-url', server])
     await studio('source', 'add', 'web', 'talk', await presenter.line('url'))
@@ -307,8 +308,10 @@ for (const format of ['chat', 'slides']) {
   })
 }
 
-for (const [format, avatar] of [['chat', false], ['slides', false], ['slides', true]]) {
-  test(`${format}: TC Streaming records the picture and ${avatar ? 'its avatar\'s voice' : 'the sound of the page'}`, { skip, timeout: 240_000 }, async (t) => {
+// The avatar plays the sound only while its voice is on; otherwise the page does.
+for (const [format, avatar] of [['chat', null], ['slides', null], ['slides', 'on'], ['chat', 'off']]) {
+  const heard = avatar === 'on' ? 'its avatar\'s voice' : avatar ? 'the sound of the page beside an avatar without voice' : 'the sound of the page'
+  test(`${format}: TC Streaming records the picture and ${heard}`, { skip, timeout: 240_000 }, async (t) => {
     const dir = `stream-${format}-${avatar}`
     const { server, studio } = await startStudio(`${dir}-studio`)
     const voice = await startVoice()
@@ -316,7 +319,10 @@ for (const [format, avatar] of [['chat', false], ['slides', false], ['slides', t
     const presenter = start(dir, ['present', talkId, '--auto', '--speak', '--ai-url', voice.url, '--subtitles', ...(avatar ? ['--avatar'] : []), '--streaming-url', server])
     await studio('source', 'add', 'web', 'slides', await presenter.line('url'))
     await studio('source', 'add', 'overlay', 'subtitle', 'subtitle')
-    if (avatar) await studio('source', 'add', 'overlay', 'avatar', 'avatar')
+    if (avatar) {
+      await studio('source', 'add', 'overlay', 'avatar', 'avatar')
+      await studio('avatar', 'set', '--voice', avatar)
+    }
     const file = at(`${dir}.mp4`)
     try {
       await studio('output', 'start', 'record', file)
@@ -334,6 +340,7 @@ for (const [format, avatar] of [['chat', false], ['slides', false], ['slides', t
     await studio('stop')
 
     assert.deepEqual(voice.spoken, LINES)
+    assert.equal(/voice off/.test(stderr), avatar === 'off', stderr)
     assert.equal((await cli(dir, ['get', talkId])).status, 'ended')
     for (const frequency of [400, 800, 1200]) {
       const seconds = await toneSeconds(file, frequency)

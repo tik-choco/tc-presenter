@@ -61,10 +61,10 @@ The CLI keeps its own library in the user's data directory (`~/.local/share/tc-p
 - **Files** — `export` writes JSON for `import`, HTML (chat), PDF, PPTX, PNG or silent MP4 (slides), by the extension of the file. `--sent` leaves out what was not shown yet.
 - **Sharing** — `share` prints an audience link for the app and serves it until Ctrl+C; `present --share` does both. `receive` prints a presentation that someone shares, or saves it in one of the formats above.
 - **MistVault** — syncs the CLI's presentations with the app. Run `vault import -` with the code from the app's settings (or `vault enable` and `vault code` to start here), then `vault sync`, or `vault sync --watch`. Your mistl node has to be online.
-- **AI** — `generate "Title" source.md` writes a chat and, with `--slides`, slides; `evaluate` scores slides (`--judge`, `--vision`). They use mistl's API (`mistl ai serve start`) or any OpenAI-compatible one in `TC_PRESENTER_AI_URL`, with `TC_PRESENTER_AI_MODEL` and `TC_PRESENTER_AI_KEY`. Your sources, slides and spoken texts are sent there.
+- **AI** — `generate "Title" source.md` writes a chat and, with `--slides`, slides; `evaluate` scores slides (`--judge`, `--vision`). They use mistl's API (`mistl ai serve start`) or any OpenAI-compatible one in `TC_PRESENTER_AI_URL`, with `TC_PRESENTER_AI_MODEL` and `TC_PRESENTER_AI_KEY`. The models of a mistl room are at `http://127.0.0.1:6478/v1/rooms/<room>` (for example `present --speak --speech-model tts-auto --ai-url …/v1/rooms/<room>`); if mistl's `ai.api_listen` is another address, use that one. Your sources, slides and spoken texts are sent there.
 - **AI agents (MCP)** — register the command `tc-presenter mcp` in an MCP client to offer the same tools as the app, for the CLI's presentations. Unlike the app, the CLI does not ask before changes; that is up to the client. While `present` runs, an agent can add messages and images, go on and back, read where the talk is with `status`, and `wait` until the last item has been said.
 - **Other programs** — the server of `present` stays on this machine and offers, besides its page with its sound, `/subtitles` (the line being said, on a transparent page), `/state` (where the talk is, as JSON, with only what was shown) and `/feed` (Server-Sent Events: `state`, `line` with the text and its sound, `line-end`, `done` when an item has been said, `ended`). Any recorder or overlay can use them; TC Streaming is one of them.
-- **TC Streaming** — its page is a source like any other, with picture and sound. `--subtitles` also passes every spoken line to TC Streaming, and `--avatar` lets its avatar speak instead of the page. This records a presentation without a screen:
+- **TC Streaming** — its page is a source like any other, with picture and sound. `--subtitles` also passes every spoken line to TC Streaming, and `--avatar` lets its avatar speak instead of the page. The avatar plays the sound only while its voice is on (`tc-streaming avatar set --voice on`); otherwise the page keeps the sound and the CLI says so. The avatar also shows the line under itself, so with `--subtitles` turn one of them off (`tc-streaming avatar set --captions off`). This records a presentation without a screen:
 
 ```bash
 tc-streaming start
@@ -78,7 +78,7 @@ tc-streaming output stop record
 
 `share`, `receive`, `vault sync`, `evaluate --vision` and all exports but JSON and HTML run an installed Chrome, Edge or Chromium in the background. Set `TC_PRESENTER_BROWSER` to the path of another one, or install one with `npx playwright-core install chromium`.
 
-`npm run test:e2e` checks the built app and the CLI together over P2P, and with MISTL (`MISTL_BIN`) and TC Streaming (`TC_STREAMING_CLI`) where they are available. It stays on this machine.
+`npm run test:e2e` checks the built app and the CLI together over P2P, and with MISTL (`MISTL_BIN`) and TC Streaming (`TC_STREAMING_CLI`) where they are available. It stays on this machine. Where Chromium's sandbox is not available, run it with `TC_STREAMING_NO_SANDBOX=1`; the MISTL test needs a `mistl` that can write to the temporary directory of this user.
 
 ## AI settings
 

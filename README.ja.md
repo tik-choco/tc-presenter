@@ -61,10 +61,10 @@ CLI の発表は、ユーザーのデータ用ディレクトリ（Linux では 
 - **ファイル**：`export` は、拡張子に応じて `import` 用の JSON、HTML（チャット形式）、PDF、PPTX・PNG・音声なしの MP4（スライド形式）を書き出します。`--sent` を付けると、まだ見せていない内容を除きます。
 - **共有**：`share` はアプリで開ける聴衆用リンクを表示し、Ctrl+C を押すまで共有します。`present --share` なら発表と同時に共有できます。`receive` は、共有された発表を表示するか、上記の形式で保存します。
 - **MistVault**：CLI の発表をアプリと同期します。アプリの設定にあるコードを `vault import -` で読み込み（CLI から始める場合は `vault enable` と `vault code`）、`vault sync` または `vault sync --watch` を実行します。自分の mistl ノードがオンラインである必要があります。
-- **AI**：`generate "タイトル" source.md` はチャット形式の発表を、`--slides` を付けるとスライドを作ります。`evaluate` はスライドを採点します（`--judge`、`--vision`）。接続先は mistl の API（`mistl ai serve start`）か、`TC_PRESENTER_AI_URL` に指定した OpenAI 互換の API で、`TC_PRESENTER_AI_MODEL` と `TC_PRESENTER_AI_KEY` も使えます。資料、スライド、読み上げる文章は、その接続先に送られます。
+- **AI**：`generate "タイトル" source.md` はチャット形式の発表を、`--slides` を付けるとスライドを作ります。`evaluate` はスライドを採点します（`--judge`、`--vision`）。接続先は mistl の API（`mistl ai serve start`）か、`TC_PRESENTER_AI_URL` に指定した OpenAI 互換の API で、`TC_PRESENTER_AI_MODEL` と `TC_PRESENTER_AI_KEY` も使えます。mistl のルームのモデルは `http://127.0.0.1:6478/v1/rooms/<ルーム>` で使えます（例：`present --speak --speech-model tts-auto --ai-url …/v1/rooms/<ルーム>`）。mistl の `ai.api_listen` が別のアドレスなら、そのアドレスを指定します。資料、スライド、読み上げる文章は、その接続先に送られます。
 - **AI エージェント（MCP）**：MCP クライアントに `tc-presenter mcp` コマンドを登録すると、CLI の発表に対して、アプリと同じツールを使えます。アプリと違い、CLI は変更前に承認を求めません。承認の有無はクライアントの設定によります。`present` の実行中は、エージェントがメッセージや画像を追加し、進めたり戻したりでき、`status` で現在の状態を、`wait` で最後に見せたものの読み上げ完了を知ることができます。
 - **ほかのプログラム**：`present` のサーバーはこの端末の中だけで、音声付きのページのほかに、`/subtitles`（読み上げ中の文を透明な背景に表示）、`/state`（見せたものだけを含む現在の状態の JSON）、`/feed`（Server-Sent Events。`state`、文と音声の `line`、`line-end`、読み上げ完了の `done`、`ended`）を提供します。録画やオーバーレイのどのツールからも使え、TC Streaming はその 1 つです。
-- **TC Streaming**：発表のページを、映像と音声を持つ入力として取り込めます。`--subtitles` は読み上げる文を字幕として渡し、`--avatar` はページの代わりにアバターに話させます。次の例は、画面のない環境で発表を録画します。
+- **TC Streaming**：発表のページを、映像と音声を持つ入力として取り込めます。`--subtitles` は読み上げる文を字幕として渡し、`--avatar` はページの代わりにアバターに話させます。アバターが音声を鳴らすのは、アバターの読み上げがオンのとき（`tc-streaming avatar set --voice on`）だけです。オフのときはページが音声を鳴らし、CLI がそのことを知らせます。アバターは自分の下にも文を表示するため、`--subtitles` と併用するときはどちらかを止めます（`tc-streaming avatar set --captions off`）。次の例は、画面のない環境で発表を録画します。
 
 ```bash
 tc-streaming start
@@ -78,7 +78,7 @@ tc-streaming output stop record
 
 `share`、`receive`、`vault sync`、`evaluate --vision` と、JSON・HTML 以外の書き出しは、インストール済みの Chrome、Edge、Chromium を裏で動かします。別のブラウザーは `TC_PRESENTER_BROWSER` にパスを指定します。ない場合は `npx playwright-core install chromium` でインストールできます。
 
-`npm run test:e2e` は、ビルドしたアプリと CLI を P2P でつないで確かめます。MISTL（`MISTL_BIN`）と TC Streaming（`TC_STREAMING_CLI`）があれば、それらとの連携も確かめます。通信はこの端末の中だけで行います。
+`npm run test:e2e` は、ビルドしたアプリと CLI を P2P でつないで確かめます。MISTL（`MISTL_BIN`）と TC Streaming（`TC_STREAMING_CLI`）があれば、それらとの連携も確かめます。通信はこの端末の中だけで行います。Chromium のサンドボックスを使えない環境では `TC_STREAMING_NO_SANDBOX=1` を付けて実行します。MISTL のテストには、このユーザーの一時ディレクトリに書き込める `mistl` が必要です。
 
 ## AI 設定
 

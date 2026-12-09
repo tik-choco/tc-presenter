@@ -61,10 +61,10 @@ CLI 的演示保存在用户数据目录中（Linux 为 `~/.local/share/tc-prese
 - **文件**：`export` 按扩展名导出供 `import` 使用的 JSON、HTML（聊天式）、PDF，以及 PPTX、PNG 或无声 MP4（幻灯片）。`--sent` 会排除尚未展示的内容。
 - **共享**：`share` 输出可在应用中打开的观众链接，并持续共享直到按下 Ctrl+C；`present --share` 可同时演示和共享。`receive` 显示他人共享的演示，或以上述格式保存。
 - **MistVault**：将 CLI 的演示与应用同步。用 `vault import -` 读入应用设置中的代码（若从 CLI 开始，则使用 `vault enable` 和 `vault code`），然后运行 `vault sync` 或 `vault sync --watch`。你的 mistl 节点需要在线。
-- **AI**：`generate "标题" source.md` 生成聊天式演示，加 `--slides` 则生成幻灯片；`evaluate` 为幻灯片评分（`--judge`、`--vision`）。默认使用 mistl 的 API（`mistl ai serve start`），也可用 `TC_PRESENTER_AI_URL` 指定兼容 OpenAI 的 API，并设置 `TC_PRESENTER_AI_MODEL` 和 `TC_PRESENTER_AI_KEY`。素材、幻灯片和朗读的文字会发送到该 API。
+- **AI**：`generate "标题" source.md` 生成聊天式演示，加 `--slides` 则生成幻灯片；`evaluate` 为幻灯片评分（`--judge`、`--vision`）。默认使用 mistl 的 API（`mistl ai serve start`），也可用 `TC_PRESENTER_AI_URL` 指定兼容 OpenAI 的 API，并设置 `TC_PRESENTER_AI_MODEL` 和 `TC_PRESENTER_AI_KEY`。mistl 房间中的模型位于 `http://127.0.0.1:6478/v1/rooms/<房间>`（例如 `present --speak --speech-model tts-auto --ai-url …/v1/rooms/<房间>`）；如果 mistl 的 `ai.api_listen` 是其他地址，请改用该地址。素材、幻灯片和朗读的文字会发送到该 API。
 - **AI 智能体（MCP）**：在 MCP 客户端中注册命令 `tc-presenter mcp`，即可对 CLI 的演示使用与应用相同的工具。与应用不同，CLI 不会在更改前请求批准，是否批准由客户端决定。`present` 运行期间，智能体可以添加消息和图片、前进或后退，用 `status` 读取当前状态，用 `wait` 等待最后展示的内容朗读完成。
 - **其他程序**：`present` 的服务器只在本机提供：带声音的页面，以及 `/subtitles`（在透明页面上显示正在朗读的句子）、`/state`（仅含已展示内容的当前状态 JSON）、`/feed`（Server-Sent Events：`state`、带文本和声音的 `line`、`line-end`、朗读完成的 `done`、`ended`）。任何录制或叠加工具都可以使用，TC Streaming 只是其中之一。
-- **TC Streaming**：演示页面可作为带画面和声音的输入源。`--subtitles` 会把朗读的每句话作为字幕传给 TC Streaming，`--avatar` 则由虚拟形象代替页面说话。以下示例可在没有屏幕的环境中录制演示：
+- **TC Streaming**：演示页面可作为带画面和声音的输入源。`--subtitles` 会把朗读的每句话作为字幕传给 TC Streaming，`--avatar` 则由虚拟形象代替页面说话。只有在虚拟形象的朗读开启时（`tc-streaming avatar set --voice on`），它才会播放声音；否则由页面播放声音，CLI 会给出提示。虚拟形象也会在自己下方显示句子，与 `--subtitles` 一起使用时请关闭其中之一（`tc-streaming avatar set --captions off`）。以下示例可在没有屏幕的环境中录制演示：
 
 ```bash
 tc-streaming start
@@ -78,7 +78,7 @@ tc-streaming output stop record
 
 `share`、`receive`、`vault sync`、`evaluate --vision`，以及除 JSON 和 HTML 之外的导出，会在后台运行已安装的 Chrome、Edge 或 Chromium。可用 `TC_PRESENTER_BROWSER` 指定其他浏览器的路径，或运行 `npx playwright-core install chromium` 安装。
 
-`npm run test:e2e` 通过 P2P 连接构建后的应用与 CLI 进行检查；如有 MISTL（`MISTL_BIN`）和 TC Streaming（`TC_STREAMING_CLI`），也会检查与它们的协作。通信只在本机进行。
+`npm run test:e2e` 通过 P2P 连接构建后的应用与 CLI 进行检查；如有 MISTL（`MISTL_BIN`）和 TC Streaming（`TC_STREAMING_CLI`），也会检查与它们的协作。通信只在本机进行。在无法使用 Chromium 沙箱的环境中，请加上 `TC_STREAMING_NO_SANDBOX=1` 运行；MISTL 的测试需要能写入当前用户临时目录的 `mistl`。
 
 ## AI 设置
 
