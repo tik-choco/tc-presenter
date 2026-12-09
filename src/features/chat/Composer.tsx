@@ -2,7 +2,7 @@ import { Eye, ListPlus, Paperclip, Send, X } from 'lucide-preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { t } from '../../i18n'
 import { splitMarkdown } from './markdown'
-import { IMAGE_TYPES, MAX_ASSET_BYTES, MAX_TEXT, VIDEO_TYPES, assetId, kindForMime } from './model'
+import { IMAGE_TYPES, MAX_ASSET_BYTES, MAX_TEXT, VIDEO_TYPES, assetId, kindForMime, mediaItem, textItem } from './model'
 import type { Asset, NewItem } from './model'
 import type { AssetData } from './store'
 import { Markdown } from './Timeline'
@@ -16,8 +16,6 @@ export async function readFile(file: Blob): Promise<AssetData> {
   return { asset, blob: new Blob([bytes], { type: file.type }) }
 }
 
-export const textItem = (text: string): NewItem => ({ kind: 'markdown', text, asset: null })
-export const mediaItem = ({ asset }: AssetData, text = ''): NewItem => ({ kind: kindForMime(asset.mime)!, text, asset })
 export const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files')
 
 interface ComposerProps {

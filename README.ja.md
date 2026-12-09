@@ -17,7 +17,7 @@ TC Presenter は、手元の資料をもとに、ローカルまたはリモー�
 ```bash
 npm install
 npm run dev      # starts Vite on http://localhost:5173 (or next free port)
-npm run build    # tsc -b && vite build
+npm run build    # tsc -b, then the app (dist) and the CLI (dist-cli)
 npm run typecheck # tsc -b --noEmit only
 npm test         # node tests in scripts/test-*.mjs
 ```
@@ -36,6 +36,28 @@ LLM を設定する前でも、ソース、エディター、プレゼンテー�
 - **聴衆**：「リンクを作成」で、聴衆が自分の端末から mistlib（P2P）経由で閲覧できます。新しい内容に自動で追従し、さかのぼると追従が止まり、「最新へ移動」で再開します。共有されるのは、送信済みの内容と表示中のプロフィールだけです。内容はリンクのフラグメントに含まれる鍵で暗号化され、更新には発表者の署名が付きます。リンクを知っている人は誰でも閲覧できますが、発表者のアプリか、受信済みの閲覧者がオンラインである必要があります。「聴衆用ウィンドウ」は、通信せずに同じブラウザーの別ウィンドウへ発表を映します。
 - **終了後**：アプリ内、同じリンク、閲覧した人のブラウザーで引き続き読めます。「HTML で保存」で、単体で開けるファイルにもできます。
 - **保存**：発表は IndexedDB に保存されます。設定で MistVault を有効にすると、自分の mistl ノードに暗号化してバックアップし、端末間で同期できます。ファイルは 1 件あたり約 32 MB までです。スライドのデッキは保管庫の対象外です。
+
+## コマンドライン（CLI）
+
+チャット形式の発表は、アプリやブラウザーを開かずにターミナルからも作成できます。Node.js 22.16 以降が必要です。
+
+```bash
+npm ci && npm run build:cli && npm link   # tc-presenter コマンドを追加
+
+tc-presenter create "発表のタイトル" script.md
+tc-presenter list
+tc-presenter get <talk>
+tc-presenter add <talk> more.md --before <message>
+tc-presenter add-media <talk> photo.png --caption "説明"
+tc-presenter export <talk> talk.json
+tc-presenter import talk.json
+```
+
+変更には `edit`、`move`、`delete`、`set`、`delete-talk` を使います。すべてのコマンドは `tc-presenter --help` で確認できます。原稿はアプリと同じ規則でメッセージに分割されます。`-` を指定すると標準入力から読み込み、`--json` を付けると MCP ツールと同じ項目名の JSON を出力します。
+
+CLI の発表は、ユーザーのデータ用ディレクトリ（Linux では `~/.local/share/tc-presenter`）に保存されます。場所は `--dir` または `TC_PRESENTER_DIR` で変更できます。`export` したファイルには、発表と画像・動画が暗号化されずに含まれます。同じ発表がある場所で `import` すると両方を統合し、メッセージごとに新しい編集を残します。
+
+スライドのデッキ、発表の進行、共有にはまだ対応していません。CLI の保存先とファイルは、アプリとは連携していません。
 
 ## AI 設定
 

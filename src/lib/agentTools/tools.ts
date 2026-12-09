@@ -2,9 +2,9 @@
 // messages. Sending to the audience, and anything already sent, stays with
 // the presenter.
 import type { ToolDefinition } from '@tik-choco/mistlib-mcp'
-import { mediaItem, readFile, textItem } from '../../features/chat/Composer'
+import { readFile } from '../../features/chat/Composer'
 import { splitMarkdown } from '../../features/chat/markdown'
-import { IMAGE_TYPES, MAX_ASSET_BYTES, MAX_TEXT, MAX_TITLE, VIDEO_TYPES, addItems, createTalk, editItem, lastChange, preparedItems, publishedItems, removeItem } from '../../features/chat/model'
+import { IMAGE_TYPES, MAX_ASSET_BYTES, MAX_TEXT, MAX_TITLE, VIDEO_TYPES, addItems, createTalk, describeItem, describeTalk, editItem, lastChange, mediaItem, preparedItems, publishedItems, removeItem, textItem } from '../../features/chat/model'
 import type { Talk, TalkItem } from '../../features/chat/model'
 import { addTalk, getTalk, listTalks, updateTalk } from '../../features/chat/store'
 
@@ -53,11 +53,6 @@ function place(talk: Talk, beforeId: unknown) {
   return { beforeId: beforeId === undefined ? null : preparedOf(talk, beforeId).id }
 }
 
-const summary = (talk: Talk) => ({
-  talkId: talk.id, title: talk.meta.title, status: talk.phase.status,
-  sent: publishedItems(talk).length, prepared: preparedItems(talk).length, updatedAt: lastChange(talk),
-})
-
 async function download(source: string, signal: AbortSignal): Promise<Blob> {
   const response = await fetch(source, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
   if (!response.ok) throw new Error(`Download failed: ${response.status}`)
@@ -80,7 +75,7 @@ export const agentTools: AgentTool[] = [
   {
     name: 'list',
     definition: { title: 'List presentations', description: 'List chat-style presentations, most recently changed first.', inputSchema: schema({}, []), annotations: { readOnlyHint: true } },
-    run: async () => ({ talks: (await listTalks()).sort((a, b) => lastChange(b) - lastChange(a)).slice(0, 200).map(summary) }),
+    run: async () => ({ talks: (await listTalks()).sort((a, b) => lastChange(b) - lastChange(a)).slice(0, 200).map(describeTalk) }),
   },
   {
     name: 'get',
@@ -100,8 +95,8 @@ export const agentTools: AgentTool[] = [
         if (end > offset && chars > PAGE_CHARS) break
       }
       return {
-        ...summary(talk),
-        messages: items.slice(offset, end).map((item) => ({ id: item.id, kind: item.kind, markdown: item.text, sent: item.publishedAt !== null })),
+        ...describeTalk(talk),
+        messages: items.slice(offset, end).map(describeItem),
         nextOffset: end < items.length ? end : null,
       }
     },
@@ -118,7 +113,7 @@ export const agentTools: AgentTool[] = [
     run: async (args) => {
       const talk = addItems(createTalk(string(args.title)), script(args).map(textItem))
       await addTalk(talk)
-      return summary(talk)
+      return describeTalk(talk)
     },
   },
   {

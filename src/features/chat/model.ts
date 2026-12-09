@@ -106,9 +106,19 @@ export function lastChange(talk: Talk): number {
   return talk.items.reduce((latest, item) => Math.max(latest, item.updatedAt), Math.max(talk.meta.updatedAt, talk.phase.updatedAt))
 }
 
+/** How talks and messages are described to AI agents (lib/agentTools) and by the CLI's --json. */
+export const describeTalk = (talk: Talk) => ({
+  talkId: talk.id, title: talk.meta.title, status: talk.phase.status,
+  sent: publishedItems(talk).length, prepared: preparedItems(talk).length, updatedAt: lastChange(talk),
+})
+export const describeItem = (item: TalkItem) => ({ id: item.id, kind: item.kind, markdown: item.text, sent: item.publishedAt !== null })
+
 // ---- Edits (each returns a new talk) ------------------------------------
 
 export type NewItem = Pick<TalkItem, 'kind' | 'text' | 'asset'>
+
+export const textItem = (text: string): NewItem => ({ kind: 'markdown', text, asset: null })
+export const mediaItem = ({ asset }: { asset: Asset }, text = ''): NewItem => ({ kind: kindForMime(asset.mime)!, text, asset })
 
 /** Adds items to the queue before `beforeId` (default: at its end), or sends them right away. */
 export function addItems(talk: Talk, added: NewItem[], { publish = false, beforeId = null }: { publish?: boolean; beforeId?: string | null } = {}): Talk {

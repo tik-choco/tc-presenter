@@ -17,7 +17,7 @@ Five tabs:
 ```bash
 npm install
 npm run dev      # starts Vite on http://localhost:5173 (or next free port)
-npm run build    # tsc -b && vite build
+npm run build    # tsc -b, then the app (dist) and the CLI (dist-cli)
 npm run typecheck # tsc -b --noEmit only
 npm test         # node tests in scripts/test-*.mjs
 ```
@@ -36,6 +36,28 @@ The **Chat** tab presents a timeline instead of slides. Prepare Markdown message
 - **Audience** — "Create link" lets people follow on their own devices over mistlib (P2P). The view follows new items until the reader scrolls back, and "Jump to latest" resumes following. Only sent items and visible profile details are shared. They are encrypted with a key in the link's fragment, and updates are signed by the presenter. Anyone with the link can read the talk, as long as the presenter's app or another viewer who has it is online. "Audience window" mirrors the talk in a second window of the same browser, without the network.
 - **Afterwards** — an ended talk stays readable in the app, through the same link, in each viewer's browser, and as a self-contained file via "Save as HTML".
 - **Storage** — talks are kept in IndexedDB. Turn on MistVault in Settings to keep an encrypted backup on your own mistl node and sync talks between devices. Files can be up to about 32 MB each. Slide decks are not part of the vault.
+
+## Command line
+
+Chat-style presentations can also be written from a terminal, without the app or a browser. Node.js 22.16 or later is required.
+
+```bash
+npm ci && npm run build:cli && npm link   # adds the tc-presenter command
+
+tc-presenter create "My talk" script.md
+tc-presenter list
+tc-presenter get <talk>
+tc-presenter add <talk> more.md --before <message>
+tc-presenter add-media <talk> photo.png --caption "Caption"
+tc-presenter export <talk> talk.json
+tc-presenter import talk.json
+```
+
+`edit`, `move`, `delete`, `set` and `delete-talk` change what is there; `tc-presenter --help` lists everything. Scripts are split into messages as in the app, `-` reads standard input, and `--json` prints the same fields as the MCP tools.
+
+The CLI keeps its own library in the user's data directory (`~/.local/share/tc-presenter` on Linux); choose another with `--dir` or `TC_PRESENTER_DIR`. An exported file contains the presentation with its images and videos, unencrypted. Importing it where the presentation already exists merges both, and the newer edit of each message wins.
+
+The CLI does not handle slide decks, presenting or sharing yet, and its library and files are not connected to the app.
 
 ## AI settings
 
@@ -89,6 +111,7 @@ Editor exposes planning and slide-generation model overrides and parallel slide 
 ## Project layout
 
 ```
+cli/                      command line interface, shares features/chat's model
 src/
   app.tsx                 tab shell + top-level sources/deck state
   features/sources/       source collection (manual + tc-news bus)

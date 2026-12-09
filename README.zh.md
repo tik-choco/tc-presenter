@@ -17,7 +17,7 @@ TC Presenter 根据你提供的素材，使用本地或远程大语言模型（L
 ```bash
 npm install
 npm run dev      # starts Vite on http://localhost:5173 (or next free port)
-npm run build    # tsc -b && vite build
+npm run build    # tsc -b, then the app (dist) and the CLI (dist-cli)
 npm run typecheck # tsc -b --noEmit only
 npm test         # node tests in scripts/test-*.mjs
 ```
@@ -36,6 +36,28 @@ mistlib 及其 JavaScript 封装通过 npm 安装。如需在本地开发引擎�
 - **观众**：“创建链接”后，观众可在自己的设备上通过 mistlib（P2P）观看。画面会自动跟随新内容，向上回看时停止，点击“跳到最新”即可恢复。只会共享已发送的内容和设为显示的个人信息；内容使用链接片段中的密钥加密，更新带有演示者签名。任何拥有链接的人都可以查看，但演示者的应用或已收到内容的观众需要在线。“观众窗口”无需网络，在同一浏览器的另一个窗口中显示演示。
 - **结束后**：可继续在应用内、通过同一链接或在观众的浏览器中阅读，也可用“保存为 HTML”导出为独立文件。
 - **存储**：演示保存在 IndexedDB 中。在设置中启用 MistVault 后，可加密备份到自己的 mistl 节点并在设备间同步。每个文件最大约 32 MB。幻灯片不在保管库范围内。
+
+## 命令行（CLI）
+
+聊天式演示也可以在终端中编写，无需打开应用或浏览器。需要 Node.js 22.16 或更高版本。
+
+```bash
+npm ci && npm run build:cli && npm link   # 添加 tc-presenter 命令
+
+tc-presenter create "演示标题" script.md
+tc-presenter list
+tc-presenter get <talk>
+tc-presenter add <talk> more.md --before <message>
+tc-presenter add-media <talk> photo.png --caption "说明"
+tc-presenter export <talk> talk.json
+tc-presenter import talk.json
+```
+
+使用 `edit`、`move`、`delete`、`set` 和 `delete-talk` 进行修改，运行 `tc-presenter --help` 可查看全部命令。讲稿按与应用相同的规则拆分为消息。`-` 表示读取标准输入，`--json` 输出与 MCP 工具字段相同的 JSON。
+
+CLI 的演示保存在用户数据目录中（Linux 为 `~/.local/share/tc-presenter`），可用 `--dir` 或 `TC_PRESENTER_DIR` 更改。`export` 生成的文件包含演示及其图片和视频，未加密。如果导入处已有同一演示，则会合并两者，每条消息保留较新的编辑。
+
+CLI 尚不支持幻灯片文稿、演示播放和共享，其保存的数据和文件也未与应用连通。
 
 ## AI 设置
 
