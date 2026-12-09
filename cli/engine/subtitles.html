@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Subtitles</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+      body { display: flex; align-items: flex-end; justify-content: center; font-family: system-ui, sans-serif; }
+      #line { max-width: 90vw; margin-bottom: 6vh; padding: 0.3em 0.6em; border-radius: 0.3em; font-size: clamp(18px, 4.5vh, 64px); font-weight: 600; line-height: 1.35; text-align: center;
+        color: #fff; background: rgb(0 0 0 / 0.55); text-shadow: 0 0 4px #000, 0 0 2px #000; white-space: pre-wrap; overflow-wrap: anywhere; }
+      #line:empty { display: none; }
+    </style>
+  </head>
+  <body><div id="line" aria-live="polite"></div><script type="module" src="./subtitles.ts"></script></body>
+</html>

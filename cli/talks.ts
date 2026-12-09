@@ -4,7 +4,7 @@
 import path from 'node:path'
 import {
   MAX_NAME, MAX_TEXT, addItems, allItems, createTalk, describeTalk, editItem, editSlide, isLanguage, kindForMime, lastChange, moveItem, normalizeContent,
-  preparedItems, publishedItems, removeItem, setMeta, setStatus, slideAssets, stepBack, stepForward,
+  goBack, goForward, preparedItems, publishedItems, removeItem, setMeta, setStatus, slideAssets, stepBack,
 } from '../src/features/chat/model'
 import type { DeckMeta, SlideContent, Talk, TalkMeta } from '../src/features/chat/model'
 import { toDeck } from '../src/features/chat/deck'
@@ -54,20 +54,6 @@ Stepping through a presentation
 
 // ---- Steps ---------------------------------------------------------------------
 
-/** The app ignores steps that are not possible; whoever asked for one here has to know. */
-const running = (talk: Talk) => { if (talk.phase.status === 'ended') throw new Error('This presentation has ended; use resume or restart to continue it') }
-export function goForward(talk: Talk): Talk {
-  running(talk)
-  const next = stepForward(talk)
-  if (!next) throw new Error('Nothing is left to show')
-  return next
-}
-export function goBack(talk: Talk): Talk {
-  running(talk)
-  const next = stepBack(talk)
-  if (!next) throw new Error('Nothing has been shown yet')
-  return next
-}
 function restart(talk: Talk): Talk {
   let next = setStatus(talk, 'live')
   for (let back: Talk | null = next; back; back = stepBack(next)) next = back

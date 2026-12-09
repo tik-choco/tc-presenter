@@ -1,12 +1,13 @@
 // What an AI agent can do through MCP, in the app and in the CLI: write
-// presentations, as a chat or as slides. Showing them to the audience, and what
-// the audience has already seen, stays with the presenter.
+// presentations, as a chat or as slides, show them one step at a time, and know
+// what is shown and when it has been said. What the audience has already seen
+// stays with the presenter. The app asks before every change.
 import type { ToolDefinition } from '@tik-choco/mistlib-mcp'
 import { readFile } from '../../features/chat/files'
 import { splitMarkdown } from '../../features/chat/markdown'
 import {
   IMAGE_TYPES, MAX_ASSET_BYTES, MAX_TEXT, MAX_TITLE, VIDEO_TYPES, addItems, allItems, createTalk, describeTalk, editItem, editSlide, isLanguage, lastChange,
-  normalizeContent, preparedItems, removeItem, slideAssets, slideItem, textItem,
+  goBack, goForward, normalizeContent, preparedItems, publishedItems, removeItem, slideAssets, slideItem, textItem,
 } from '../../features/chat/model'
 import type { NewItem, SlideContent, Talk, TalkItem } from '../../features/chat/model'
 import { addMedia, createSlideTalk, describeItems, isComplete, itemMarkdown, readSlide, readSlides } from '../../features/chat/slides'
@@ -23,6 +24,22 @@ export interface TalkStore {
   getTalk(id: string): Promise<Talk | undefined>
   addTalk(talk: Talk): Promise<void>
   updateTalk(id: string, edit: (talk: Talk) => Talk, files?: AssetData[]): Promise<void>
+  /** What is being said where the presentation is read aloud (the CLI's present); null when nothing reads it. */
+  narration?(talkId: string): Promise<NarrationState | null>
+}
+
+/** What the reader of a presentation is saying: the line `index` of `lines` of the item `itemId`. */
+export interface NarrationState {
+  talkId: string
+  itemId: string
+  index: number
+  lines: number
+  /** The line, as subtitles show it; empty before the first. */
+  text: string
+  speaking: boolean
+  /** Everything of the item has been said and shown for as long as it takes. */
+  done: boolean
+  updatedAt: number
 }
 
 /** What the user is asked to approve. */
@@ -121,11 +138,45 @@ function mediaSource(args: Args): string {
   return string(url)
 }
 
-export function createAgentTools({ listTalks, getTalk, addTalk, updateTalk }: TalkStore): AgentTool[] {
+const WAIT_MS = 60_000
+
+/** Resolves early when the call is cancelled. */
+const pause = (ms: number, signal: AbortSignal) => new Promise<void>((resolve) => {
+  const timer = setTimeout(done, ms)
+  function done() { clearTimeout(timer); signal.removeEventListener('abort', done); resolve() }
+  signal.addEventListener('abort', done)
+})
+
+export function createAgentTools({ listTalks, getTalk, addTalk, updateTalk, narration }: TalkStore): AgentTool[] {
   async function talkOf(args: Args): Promise<Talk> {
     const talk = await getTalk(string(args.talkId))
     if (!talk) throw new Error('Presentation not found')
     return talk
+  }
+
+  /** Where the presentation is: what was shown last, what comes next and what is being said. */
+  async function statusOf(talk: Talk) {
+    const describe = describeItems(talk)
+    const last = publishedItems(talk).at(-1)
+    const [next] = preparedItems(talk)
+    return { ...describeTalk(talk), last: last ? describe(last) : null, next: next ? describe(next) : null, narration: (await narration?.(talk.id)) ?? null }
+  }
+
+  /** A step that shows something to the audience or takes it back. */
+  function step(name: string, title: string, description: string, edit: (talk: Talk) => Talk, shown: (talk: Talk) => TalkItem | undefined): AgentTool {
+    return {
+      name,
+      definition: { title, description, inputSchema: schema({ talkId: id }, ['talkId']), annotations: { readOnlyHint: false, destructiveHint: false } },
+      preview: async (args) => {
+        const talk = await talkOf(args)
+        const item = shown(edit(talk))
+        return { talk: talk.meta.title, messages: item ? [itemMarkdown(item) || item.kind] : [] }
+      },
+      run: async (args) => {
+        await updateTalk(string(args.talkId), edit)
+        return statusOf(await talkOf(args))
+      },
+    }
   }
 
   return [
@@ -133,6 +184,43 @@ export function createAgentTools({ listTalks, getTalk, addTalk, updateTalk }: Ta
       name: 'list',
       definition: { title: 'List presentations', description: 'List presentations (format: chat or slides), most recently changed first.', inputSchema: schema({}, []), annotations: { readOnlyHint: true } },
       run: async () => ({ talks: (await listTalks()).sort((a, b) => lastChange(b) - lastChange(a)).slice(0, 200).map(describeTalk) }),
+    },
+    {
+      name: 'status',
+      definition: {
+        title: 'Where a presentation is',
+        description: 'What the audience saw last (last), what comes next (next) and, while it is read aloud, which line of which item is being said (narration; done: everything of that item has been said).',
+        inputSchema: schema({ talkId: id }, ['talkId']),
+        annotations: { readOnlyHint: true },
+      },
+      run: async (args) => statusOf(await talkOf(args)),
+    },
+    step('next', 'Show the next message or slide', 'Send the next prepared message, or show the next slide, to the audience. Returns the status.', goForward, (talk) => publishedItems(talk).at(-1)),
+    step('back', 'Take the last one back', 'Take the last sent message back to the front of the queue, or show the slide before. Returns the status.', goBack, (talk) => preparedItems(talk)[0]),
+    {
+      name: 'wait',
+      definition: {
+        title: 'Wait until it has been said',
+        description: `Wait until the item itemId (default: what the audience saw last) has been read aloud and shown for as long as it takes, then return the status; timedOut is true when timeoutMs (default ${WAIT_MS}) passed first. Only where the presentation is read aloud, as by the CLI's present.`,
+        inputSchema: schema({ talkId: id, itemId: id, timeoutMs: { type: 'integer', minimum: 0, maximum: 120_000 } }, ['talkId']),
+        annotations: { readOnlyHint: true },
+      },
+      run: async (args, signal) => {
+        const end = Date.now() + (typeof args.timeoutMs === 'number' ? args.timeoutMs : WAIT_MS)
+        for (;;) {
+          const talk = await talkOf(args)
+          const shown = publishedItems(talk).map((item) => item.id)
+          const target = args.itemId === undefined ? shown.at(-1) : itemOf(talk, args.itemId).id
+          const state = (await narration?.(talk.id)) ?? null
+          if (!state) throw new Error('Nothing reads this presentation aloud; start it with "tc-presenter present"')
+          // Only the newest item is read; an older one has been said or skipped.
+          const over = !target || (target !== shown.at(-1) && shown.includes(target)) || (state.itemId === target && state.done)
+          if (over) return statusOf(talk)
+          signal.throwIfAborted()
+          if (Date.now() >= end) return { ...await statusOf(talk), timedOut: true }
+          await pause(Math.min(200, end - Date.now()), signal)
+        }
+      },
     },
     {
       name: 'get',

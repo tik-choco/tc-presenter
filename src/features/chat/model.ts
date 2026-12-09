@@ -238,6 +238,23 @@ export function stepBack(talk: Talk): Talk | null {
   return talk.meta.deck ? showSlide(talk, sent.at(-2)?.id ?? null) : withdrawLast(talk)
 }
 
+/** Steps that someone asked for, by command or by an AI agent: what is not possible is reported, where the app's keys ignore it. */
+function running(talk: Talk): void {
+  if (talk.phase.status === 'ended') throw new Error('This presentation has ended; use resume or restart to continue it')
+}
+export function goForward(talk: Talk): Talk {
+  running(talk)
+  const next = stepForward(talk)
+  if (!next) throw new Error('Nothing is left to show')
+  return next
+}
+export function goBack(talk: Talk): Talk {
+  running(talk)
+  const next = stepBack(talk)
+  if (!next) throw new Error('Nothing has been shown yet')
+  return next
+}
+
 export function editItem(talk: Talk, id: string, text: string): Talk {
   return { ...talk, items: talk.items.map((item) => (item.id === id ? { ...item, text, updatedAt: nextTime(item.updatedAt) } : item)) }
 }

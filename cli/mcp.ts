@@ -1,14 +1,18 @@
 // The MCP tools of the app (lib/agentTools) for this library, over standard
 // input and output. The app asks before every change; here that is up to the
-// MCP client the user configured. As in the app, agents cannot send messages.
+// MCP client the user configured. While `present` runs, agents also learn
+// from the library what it is saying (narration.ts).
 import { createInterface } from 'node:readline'
 import { Ajv } from 'ajv'
 import { createAgentTools } from '../src/lib/agentTools/tools'
 import type { Command } from './command'
+import { readNarration } from './narration'
 import type { Store } from './store'
 
 export const MCP_HELP = `AI agents
-  mcp                                   Serve the presentations to an MCP client over standard input and output`
+  mcp                                   Serve the presentations to an MCP client over standard input and output:
+                                        write them, show them step by step (next, back), and follow
+                                        a running present (status, wait)`
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 
@@ -26,6 +30,7 @@ function toolsOf(store: Store) {
       const bytes = await Promise.all(files.map(async ({ asset, blob }) => ({ asset, bytes: new Uint8Array(await blob.arrayBuffer()) })))
       store.updateTalk(id, edit, bytes)
     },
+    narration: async (id) => readNarration(store, id),
   })
   const ajv = new Ajv()
   return new Map(tools.map((tool) => [tool.name, { ...tool, validate: ajv.compile(tool.definition.inputSchema) }]))

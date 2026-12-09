@@ -1,15 +1,15 @@
 // Saying what belongs to a message or slide, line by line: as sound in the
-// page or from TC Streaming's avatar, as subtitles, or just as time that passes.
+// page, or just as time that passes. Whoever else wants to know what is said
+// (the feed of the page's server, TC Streaming, agents) is an Outlet.
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny'
 import { plainText, splitMarkdown } from '../src/features/chat/markdown'
 import type { TalkItem } from '../src/features/chat/model'
 import { spokenText } from '../src/features/chat/slides'
 import { MIN_DWELL_MS, estimateNarrationMs } from '../src/features/present/timing'
+import type { NarrationState } from '../src/lib/agentTools/tools'
 import { aiEndpoint } from './ai'
 import { note } from './command'
 import type { Values } from './command'
-import { stopAvatar, streamLine } from './streaming'
-import type { Streaming } from './streaming'
 import type { Store } from './store'
 
 export interface Sound { bytes: Uint8Array; type: string; ms: number }
@@ -46,17 +46,35 @@ export async function setupSpeech(values: Values, pace: number): Promise<Speak> 
   }
 }
 
+export interface Line { itemId: string; index: number; lines: number; text: string; sound: Sound | null }
+
+/** Gets every line as it is said. Errors are reported and do not stop the presentation. */
+export interface Outlet {
+  /** Resolves true when it speaks the line itself, so that the page stays silent. */
+  say?(line: Line): Promise<boolean | void> | boolean | void
+  /** The line was said, or is no longer wanted. */
+  said?(line: Line): void
+  /** Everything of the item was said, and it was shown for as long as it takes. */
+  done?(itemId: string): void
+  /** Something newer interrupts what was said. */
+  hush?(): Promise<void> | void
+}
+
 interface Options {
   store: Store
   speak: Speak | null
-  streaming: Streaming | null
+  outlets: Outlet[]
   /** Characters per second where nothing is read aloud. */
   pace: number
   /** Null stops the sound. */
   play: (sound: Sound | null) => void
 }
 
-export function createNarrator({ store, speak, streaming, pace, play }: Options) {
+export function createNarrator({ store, speak, outlets, pace, play }: Options) {
+  const reported = async <T>(work: () => T): Promise<Awaited<T> | undefined> => {
+    try { return await work() } catch (error) { note((error as Error).message); return undefined }
+  }
+  const said = (line: Line) => { for (const outlet of outlets) void reported(() => outlet.said?.(line)) }
   const sounds = new Map<string, Promise<Sound>>()
   function soundOf(text: string): Promise<Sound> {
     let sound = sounds.get(text)
@@ -82,30 +100,69 @@ export function createNarrator({ store, speak, streaming, pace, play }: Options)
       }
     },
 
+    /** Nothing is said for an item that was shown before (after a step back, or when presenting begins). */
+    settle(itemId: string | undefined): void {
+      if (itemId) for (const outlet of outlets) void reported(() => outlet.done?.(itemId))
+    },
+
     /** Takes as long as the item should be seen, or until `signal` aborts. */
     async perform(item: TalkItem, signal: AbortSignal): Promise<void> {
       const start = Date.now()
       const lines = linesOf(item)
       const bytes = item.kind === 'video' ? store.getAsset(item.asset!.id) : undefined
       const least = Math.max(MIN_DWELL_MS, bytes ? await durationOf(bytes) ?? 0 : 0)
-      let avatar = false
-      for (const [index, line] of lines.entries()) {
-        const sound = speak && await soundOf(line).catch((error) => { note(`A line is not read aloud: ${error.message}`); return null })
+      for (const [index, text] of lines.entries()) {
+        const sound = speak && await soundOf(text).catch((error) => { note(`A line is not read aloud: ${error.message}`); return null })
         if (speak && lines[index + 1]) soundOf(lines[index + 1]).catch(() => {})
         if (signal.aborted) break
-        try {
-          avatar = !!streaming && await streamLine(streaming, `${item.id.slice(-36)}-${index}`, line, sound?.bytes ?? null)
-        } catch (error) {
-          avatar = false
-          note((error as Error).message)
-        }
+        const line: Line = { itemId: item.id, index, lines: lines.length, text, sound: sound ?? null }
+        let elsewhere = false
+        for (const outlet of outlets) if (await reported(() => outlet.say?.(line))) elsewhere = true
         if (signal.aborted) break
-        if (sound && !avatar) play(sound)
-        await sleep(sound ? sound.ms + 250 : estimateNarrationMs(line, pace), signal)
+        if (sound && !elsewhere) play(sound)
+        await sleep(sound ? sound.ms + 250 : estimateNarrationMs(text, pace), signal)
+        said(line)
       }
-      if (!signal.aborted) { await sleep(start + least - Date.now(), signal); return }
+      if (!signal.aborted) {
+        await sleep(start + least - Date.now(), signal)
+        if (!signal.aborted) for (const outlet of outlets) void reported(() => outlet.done?.(item.id))
+        return
+      }
       play(null)
-      if (avatar) await stopAvatar(streaming!).catch((error) => note(error.message))
+      for (const outlet of outlets) await reported(() => outlet.hush?.())
     },
+  }
+}
+
+// ---- What is being said, for other commands (tc-presenter mcp) -------------------
+
+const narrationKey = (talkId: string) => `narration:${talkId}`
+
+const alive = (pid: number) => {
+  try { process.kill(pid, 0); return true } catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM' }
+}
+
+/** Null when nothing reads the presentation aloud, also when its reader was killed. */
+export function readNarration(store: Store, talkId: string): NarrationState | null {
+  const text = store.settings.get(narrationKey(talkId))
+  if (!text) return null
+  const { pid, ...state } = JSON.parse(text) as NarrationState & { pid: number }
+  return alive(pid) ? state : null
+}
+
+/** Keeps the state of the narration in the library while the presentation is read. */
+export function recordNarration(store: Store, talkId: string): Outlet & { start(itemId: string | undefined): void; close(): void } {
+  let state: NarrationState = { talkId, itemId: '', index: 0, lines: 0, text: '', speaking: false, done: true, updatedAt: Date.now() }
+  const save = (change: Partial<NarrationState>) => {
+    state = { ...state, ...change, updatedAt: Date.now() }
+    store.settings.update(narrationKey(talkId), () => JSON.stringify({ ...state, pid: process.pid }))
+  }
+  return {
+    start: (itemId) => save({ itemId: itemId ?? '', index: 0, lines: 0, text: '', speaking: false, done: true }),
+    say: ({ itemId, index, lines, text }) => save({ itemId, index, lines, text, speaking: true, done: false }),
+    said: ({ itemId, index }) => { if (state.itemId === itemId && state.index === index) save({ speaking: false }) },
+    done: (itemId) => save({ ...(itemId === state.itemId ? {} : { index: 0, lines: 0 }), itemId, text: '', speaking: false, done: true }),
+    hush: () => { if (state.speaking) save({ speaking: false }) },
+    close: () => store.settings.update(narrationKey(talkId), () => null),
   }
 }
