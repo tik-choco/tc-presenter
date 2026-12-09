@@ -657,7 +657,7 @@ async function exportViaMediaRecorder(
   let videoStream: MediaStream | null = null
   let combinedStream: MediaStream | null = null
   let recorder: MediaRecorder | null = null
-  let redrawTimer: ReturnType<typeof window.setInterval> | null = null
+  let redrawTimer: number | null = null
 
   try {
     await audioCtx.resume().catch(() => undefined)

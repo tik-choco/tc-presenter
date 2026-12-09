@@ -39,7 +39,7 @@ The **Chat** tab presents a timeline instead of slides. Prepare Markdown message
 
 ## Command line
 
-Chat-style presentations can also be written from a terminal, without the app or a browser. Node.js 22.16 or later is required.
+Chat-style presentations and slide decks can also be made from a terminal, and chat-style ones presented and shared from there. Node.js 22.16 or later is required.
 
 ```bash
 npm ci && npm run build:cli && npm link   # adds the tc-presenter command
@@ -57,7 +57,15 @@ tc-presenter import talk.json
 
 The CLI keeps its own library in the user's data directory (`~/.local/share/tc-presenter` on Linux); choose another with `--dir` or `TC_PRESENTER_DIR`. An exported file contains the presentation with its images and videos, unencrypted. Importing it where the presentation already exists merges both, and the newer edit of each message wins.
 
-The CLI does not handle slide decks, presenting or sharing yet, and its library and files are not connected to the app.
+- **Presenting** — `preview` shows every message in a browser on this machine and follows your edits. `present` shows only what was sent, and the arrow keys in the terminal send and take back. `next`, `back`, `end` and `resume` do the same one step at a time; `html` and `pdf` save the result.
+- **Sharing** — `share` prints an audience link for the app and serves it until Ctrl+C; `present --share` does both. `receive` saves a shared presentation as a web page.
+- **MistVault** — connects the CLI's presentations to the app. Run `vault import -` with the code from the app's settings (or `vault enable` and `vault code` to start here), then `vault sync`, or `vault sync --watch`. Your mistl node has to be online.
+- **Slide decks** — `deck create "Title" slides.md` makes slides from Markdown: `#` and `##` headings and `---` start a slide, and `<!-- comments -->` are speaker notes. `deck export` writes PDF, PPTX, PNG, silent MP4, or JSON for `deck import`. Decks stay in the CLI: neither the vault nor the app can load them. `preview`, `present` and `share` are for chat-style presentations.
+- **AI** — `generate "Title" source.md` writes a chat-style presentation, `deck generate source.md` a deck, and `deck evaluate` scores one (`--judge`, `--vision`). They use mistl's API (`mistl ai serve start`) or any OpenAI-compatible one in `TC_PRESENTER_AI_URL`, with `TC_PRESENTER_AI_MODEL` and `TC_PRESENTER_AI_KEY`. Your sources and slides are sent there.
+- **AI agents (MCP)** — register the command `tc-presenter mcp` in an MCP client to offer the same tools as the app, for the CLI's chat-style presentations. Unlike the app, the CLI does not ask before changes; that is up to the client.
+- **TC Streaming** — `present <talk> --subtitles --avatar` passes sent messages to a TC Streaming state server on this machine, as text without voice.
+
+`pdf`, `share`, `receive`, `vault sync`, `deck evaluate --vision` and the PDF, PPTX, PNG and video exports run an installed Chrome, Edge or Chromium in the background. Set `TC_PRESENTER_BROWSER` to the path of another one, or install one with `npx playwright-core install chromium`.
 
 ## AI settings
 

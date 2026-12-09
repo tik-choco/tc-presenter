@@ -39,7 +39,7 @@ mistlib 及其 JavaScript 封裝透過 npm 安裝。如需在本機開發引擎�
 
 ## 命令列（CLI）
 
-聊天式簡報也可以在終端機中撰寫，無需開啟應用程式或瀏覽器。需要 Node.js 22.16 或更新版本。
+也可以在終端機中製作聊天式簡報和投影片；聊天式簡報還可以在終端機中播放和分享。需要 Node.js 22.16 或更新版本。
 
 ```bash
 npm ci && npm run build:cli && npm link   # 新增 tc-presenter 命令
@@ -57,7 +57,15 @@ tc-presenter import talk.json
 
 CLI 的簡報儲存在使用者資料目錄中（Linux 為 `~/.local/share/tc-presenter`），可用 `--dir` 或 `TC_PRESENTER_DIR` 變更。`export` 產生的檔案包含簡報及其圖片和影片，未加密。如果匯入處已有同一份簡報，則會合併兩者，每則訊息保留較新的編輯。
 
-CLI 尚不支援投影片簡報、簡報播放和分享，其儲存的資料和檔案也未與應用程式連通。
+- **簡報**：`preview` 在本機瀏覽器中顯示所有訊息，並跟隨編輯更新。`present` 只顯示已傳送的內容，可在終端機用方向鍵傳送和收回。也可用 `next`、`back`、`end`、`resume` 逐步操作，並用 `html` 和 `pdf` 儲存結果。
+- **分享**：`share` 輸出可在應用程式中開啟的觀眾連結，並持續分享直到按下 Ctrl+C；`present --share` 可同時簡報和分享。`receive` 將他人分享的簡報儲存為網頁。
+- **MistVault**：將 CLI 的簡報與應用程式同步。用 `vault import -` 讀入應用程式設定中的代碼（若從 CLI 開始，則使用 `vault enable` 和 `vault code`），然後執行 `vault sync` 或 `vault sync --watch`。你的 mistl 節點需要在線上。
+- **投影片**：`deck create "標題" slides.md` 用 Markdown 製作投影片：`#`、`##` 標題和 `---` 開始新的一頁，`<!-- 註解 -->` 成為演講者備忘稿。`deck export` 可匯出 PDF、PPTX、PNG、無聲 MP4，或供 `deck import` 使用的 JSON。投影片只儲存在 CLI 中，保管庫和應用程式都無法讀取。`preview`、`present` 和 `share` 僅用於聊天式簡報。
+- **AI**：`generate "標題" source.md` 產生聊天式簡報，`deck generate source.md` 產生投影片，`deck evaluate` 為投影片評分（`--judge`、`--vision`）。預設使用 mistl 的 API（`mistl ai serve start`），也可用 `TC_PRESENTER_AI_URL` 指定相容 OpenAI 的 API，並設定 `TC_PRESENTER_AI_MODEL` 和 `TC_PRESENTER_AI_KEY`。資料和投影片內容會傳送到該 API。
+- **AI 代理（MCP）**：在 MCP 用戶端中註冊命令 `tc-presenter mcp`，即可對 CLI 的聊天式簡報使用與應用程式相同的工具。與應用程式不同，CLI 不會在變更前要求核准，是否核准由用戶端決定。
+- **TC Streaming**：`present <talk> --subtitles --avatar` 將已傳送的訊息傳給本機執行的 TC Streaming 狀態伺服器，只傳文字，不含語音。
+
+`pdf`、`share`、`receive`、`vault sync`、`deck evaluate --vision`，以及 PDF、PPTX、PNG 和影片匯出會在背景執行已安裝的 Chrome、Edge 或 Chromium。可用 `TC_PRESENTER_BROWSER` 指定其他瀏覽器的路徑，或執行 `npx playwright-core install chromium` 安裝。
 
 ## AI 設定
 

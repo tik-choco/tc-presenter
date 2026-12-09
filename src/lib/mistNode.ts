@@ -41,6 +41,19 @@ export function localNodeId(): string {
 
 type EventListener = (eventType: number, fromId: string, payload: unknown, roomId: string) => void
 
+let relays: string[] = []
+
+/** Meets peers only through these Nostr relays. Call before the node is created. */
+export function useRelays(urls: string[]): void {
+  relays = urls
+}
+
+function signalingConfig() {
+  const config = mistSignalingConfig()
+  if (!relays.length) return config
+  return { signaling: { ...config.signaling, mode: 'nostr', nostr: { ...config.signaling.nostr, relays } } }
+}
+
 let node: InstanceType<typeof MistNode> | null = null
 let initPromise: Promise<InstanceType<typeof MistNode>> | null = null
 const eventListeners = new Set<EventListener>()
@@ -52,7 +65,7 @@ export async function getNode(): Promise<InstanceType<typeof MistNode>> {
     initPromise = (async () => {
       // inviteSalt/inviteCode scope peer discovery to the tik-choco family
       // namespace — without them this node can't find any other app's peers.
-      const n = new MistNode(localNodeId(), mistSignalingConfig())
+      const n = new MistNode(localNodeId(), signalingConfig())
       await n.init()
       n.onEvent((eventType, fromId, payload, roomId) => {
         eventListeners.forEach((l) => l(eventType, fromId, payload, roomId ?? ''))

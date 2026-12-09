@@ -77,9 +77,17 @@ function createRenderer(output: 'htmlAndMathml' | 'mathml'): Marked {
 const screen = createRenderer('htmlAndMathml')
 const standalone = createRenderer('mathml')
 
-/** `standalone` uses the browser's own math layout, which needs no KaTeX stylesheet or fonts. */
-export function renderMarkdown(text: string, options: { standalone?: boolean } = {}): string {
-  const html = (options.standalone ? standalone : screen).parse(text) as string
+/**
+ * HTML for documents outside the app, using the browser's own math layout, which needs no KaTeX stylesheet or fonts.
+ * The CLI has no DOM to sanitize with, so the document must also forbid scripts and remote content (see talkHtml.ts).
+ */
+export const standaloneMarkdown = (text: string) => standalone.parse(text) as string
+
+export function renderMarkdown(text: string): string {
+  return sanitize(screen.parse(text) as string)
+}
+
+export function sanitize(html: string): string {
   return DOMPurify.sanitize(html, {
     ADD_TAGS: ['semantics', 'annotation'],
     ADD_ATTR: ['target', 'encoding'],
@@ -125,4 +133,16 @@ export function splitMarkdown(text: string): string[] {
     message,
     ...definitions.filter(({ tag }) => message.toLowerCase().includes(`[${tag}]`)).map(({ raw }) => raw.trim()),
   ].join('\n\n'))
+}
+
+/** What can be read aloud or shown as a subtitle: no formatting, code blocks, tables or display formulas. */
+export function plainText(text: string): string {
+  const read = (token: Token): string => {
+    if (['code', 'table', 'blockMath', 'def', 'hr'].includes(token.type)) return ''
+    if (token.type === 'space' || token.type === 'br') return ' '
+    if (token.type === 'list') return (token as Tokens.List).items.map(read).join(' ')
+    if ('tokens' in token && token.tokens) return token.tokens.map(read).join('') + (token.type === 'paragraph' || token.type === 'heading' ? ' ' : '')
+    return 'text' in token ? String(token.text) : ''
+  }
+  return screen.lexer(text).map(read).join(' ').replace(/\s+/g, ' ').trim()
 }

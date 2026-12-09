@@ -187,6 +187,11 @@ export async function getImageAsset(id: string): Promise<string | null> {
   return getImageAssetFallback(id)
 }
 
+/** Makes an image that is kept elsewhere (the CLI's library) available under `id`. */
+export function primeImageAsset(id: string, dataUri: string): void {
+  memoryCache.set(id, dataUri)
+}
+
 /** Synchronous, memory-cache-only lookup — for renderers that need to know
  * whether an image is already available without awaiting. Returns null on a
  * cache miss even if the asset exists in the CID store or IndexedDB (call

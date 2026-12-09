@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { t } from '../../i18n'
-import { agentProvider } from '../../lib/agentTools'
-import { agentTools } from '../../lib/agentTools/tools'
+import { agentProvider, agentTools } from '../../lib/agentTools'
 
 /** Pairs this site with the user's mistl so that AI agents can use the chat tools. */
 export function AgentSettings() {

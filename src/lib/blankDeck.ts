@@ -1,6 +1,6 @@
 import { getLocale, t } from '../i18n'
 import { DEFAULT_DECK_THEME } from '../features/generate/theme'
-import type { Deck, Slide } from '../types'
+import type { Deck, PositionedBlock, Slide } from '../types'
 
 function newId(): string {
   try {
@@ -36,4 +36,16 @@ export function createBlankDeck(): Deck {
     createdAt: now,
     updatedAt: now,
   }
+}
+
+/** A slide with `blocks` empty renders exclusively from `body`/`visual` (see
+ * types.ts's Slide.blocks doc) — adding the first image block would silently
+ * switch that slide to block-rendering and drop its existing bullets/visual.
+ * Carries them over as equivalent blocks so the switch is lossless. */
+export function bodyToBlocks(slide: Slide): PositionedBlock[] {
+  const blocks: PositionedBlock[] = []
+  for (const paragraph of slide.body.paragraphs) blocks.push({ kind: 'paragraph', text: paragraph })
+  if (slide.body.bullets.length > 0) blocks.push({ kind: 'bulletList', bullets: slide.body.bullets })
+  if (slide.visual.kind !== 'none') blocks.push({ kind: 'visual', visual: slide.visual })
+  return blocks
 }

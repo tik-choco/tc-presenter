@@ -643,6 +643,15 @@
   flex: 0 0 auto;
 }
 
+/* Images take the height the other blocks leave, instead of their own, which
+   would be cut off at the bottom of the slide. */
+.block-stack__full:has(> .block-imageref) {
+  flex: 1 1 0;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+}
+
 /* Large centered takeaway sentence closing a diagram-heavy slide — see the
    lastIsConclusion detection in BlockStack (Blocks.tsx). */
 .block-stack__full--conclusion .block-paragraph {

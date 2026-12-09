@@ -39,7 +39,7 @@ LLM を設定する前でも、ソース、エディター、プレゼンテー�
 
 ## コマンドライン（CLI）
 
-チャット形式の発表は、アプリやブラウザーを開かずにターミナルからも作成できます。Node.js 22.16 以降が必要です。
+チャット形式の発表とスライドのデッキは、ターミナルからも作成できます。チャット形式なら、発表と共有もできます。Node.js 22.16 以降が必要です。
 
 ```bash
 npm ci && npm run build:cli && npm link   # tc-presenter コマンドを追加
@@ -57,7 +57,15 @@ tc-presenter import talk.json
 
 CLI の発表は、ユーザーのデータ用ディレクトリ（Linux では `~/.local/share/tc-presenter`）に保存されます。場所は `--dir` または `TC_PRESENTER_DIR` で変更できます。`export` したファイルには、発表と画像・動画が暗号化されずに含まれます。同じ発表がある場所で `import` すると両方を統合し、メッセージごとに新しい編集を残します。
 
-スライドのデッキ、発表の進行、共有にはまだ対応していません。CLI の保存先とファイルは、アプリとは連携していません。
+- **発表**：`preview` は、すべてのメッセージをこの端末のブラウザーに表示し、編集に追従します。`present` は送信済みの内容だけを表示し、ターミナルの矢印キーで送信と取り消しができます。`next`、`back`、`end`、`resume` で一つずつ操作することもでき、結果は `html` と `pdf` で保存できます。
+- **共有**：`share` はアプリで開ける聴衆用リンクを表示し、Ctrl+C を押すまで共有します。`present --share` なら発表と同時に共有できます。`receive` は、共有された発表をウェブページとして保存します。
+- **MistVault**：CLI の発表をアプリと同期します。アプリの設定にあるコードを `vault import -` で読み込み（CLI から始める場合は `vault enable` と `vault code`）、`vault sync` または `vault sync --watch` を実行します。自分の mistl ノードがオンラインである必要があります。
+- **スライド**：`deck create "タイトル" slides.md` で、Markdown からスライドを作ります。`#` と `##` の見出し、`---` が新しいスライドの始まりになり、`<!-- コメント -->` は発表者ノートになります。`deck export` は PDF、PPTX、PNG、音声なしの MP4、`deck import` 用の JSON を書き出します。デッキは CLI の中だけで扱い、保管庫やアプリには読み込めません。`preview`、`present`、`share` はチャット形式の発表用です。
+- **AI**：`generate "タイトル" source.md` はチャット形式の発表を、`deck generate source.md` はデッキを作ります。`deck evaluate` はデッキを採点します（`--judge`、`--vision`）。接続先は mistl の API（`mistl ai serve start`）か、`TC_PRESENTER_AI_URL` に指定した OpenAI 互換の API で、`TC_PRESENTER_AI_MODEL` と `TC_PRESENTER_AI_KEY` も使えます。資料とスライドの内容は、その接続先に送られます。
+- **AI エージェント（MCP）**：MCP クライアントに `tc-presenter mcp` コマンドを登録すると、CLI のチャット形式の発表に対して、アプリと同じツールを使えます。アプリと違い、CLI は変更前に承認を求めません。承認の有無はクライアントの設定によります。
+- **TC Streaming**：`present <talk> --subtitles --avatar` は、送信した内容を、この端末で動いている TC Streaming の状態サーバーに渡します。渡すのは文字だけで、音声は付きません。
+
+`pdf`、`share`、`receive`、`vault sync`、`deck evaluate --vision` と、PDF・PPTX・PNG・動画の書き出しは、インストール済みの Chrome、Edge、Chromium を裏で動かします。別のブラウザーは `TC_PRESENTER_BROWSER` にパスを指定します。ない場合は `npx playwright-core install chromium` でインストールできます。
 
 ## AI 設定
 

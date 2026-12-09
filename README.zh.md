@@ -39,7 +39,7 @@ mistlib 及其 JavaScript 封装通过 npm 安装。如需在本地开发引擎�
 
 ## 命令行（CLI）
 
-聊天式演示也可以在终端中编写，无需打开应用或浏览器。需要 Node.js 22.16 或更高版本。
+也可以在终端中制作聊天式演示和幻灯片文稿；聊天式演示还可以在终端中播放和共享。需要 Node.js 22.16 或更高版本。
 
 ```bash
 npm ci && npm run build:cli && npm link   # 添加 tc-presenter 命令
@@ -57,7 +57,15 @@ tc-presenter import talk.json
 
 CLI 的演示保存在用户数据目录中（Linux 为 `~/.local/share/tc-presenter`），可用 `--dir` 或 `TC_PRESENTER_DIR` 更改。`export` 生成的文件包含演示及其图片和视频，未加密。如果导入处已有同一演示，则会合并两者，每条消息保留较新的编辑。
 
-CLI 尚不支持幻灯片文稿、演示播放和共享，其保存的数据和文件也未与应用连通。
+- **演示**：`preview` 在本机浏览器中显示全部消息，并跟随编辑更新。`present` 只显示已发送的内容，可在终端用方向键发送和撤回。也可用 `next`、`back`、`end`、`resume` 逐步操作，并用 `html` 和 `pdf` 保存结果。
+- **共享**：`share` 输出可在应用中打开的观众链接，并持续共享直到按下 Ctrl+C；`present --share` 可同时演示和共享。`receive` 将他人共享的演示保存为网页。
+- **MistVault**：将 CLI 的演示与应用同步。用 `vault import -` 读入应用设置中的代码（若从 CLI 开始，则使用 `vault enable` 和 `vault code`），然后运行 `vault sync` 或 `vault sync --watch`。你的 mistl 节点需要在线。
+- **幻灯片**：`deck create "标题" slides.md` 用 Markdown 制作幻灯片：`#`、`##` 标题和 `---` 开始新的一页，`<!-- 注释 -->` 成为演讲者备注。`deck export` 可导出 PDF、PPTX、PNG、无声 MP4，或供 `deck import` 使用的 JSON。文稿只保存在 CLI 中，保管库和应用都无法读取。`preview`、`present` 和 `share` 仅用于聊天式演示。
+- **AI**：`generate "标题" source.md` 生成聊天式演示，`deck generate source.md` 生成幻灯片文稿，`deck evaluate` 为文稿评分（`--judge`、`--vision`）。默认使用 mistl 的 API（`mistl ai serve start`），也可用 `TC_PRESENTER_AI_URL` 指定兼容 OpenAI 的 API，并设置 `TC_PRESENTER_AI_MODEL` 和 `TC_PRESENTER_AI_KEY`。素材和幻灯片内容会发送到该 API。
+- **AI 智能体（MCP）**：在 MCP 客户端中注册命令 `tc-presenter mcp`，即可对 CLI 的聊天式演示使用与应用相同的工具。与应用不同，CLI 不会在更改前请求批准，是否批准由客户端决定。
+- **TC Streaming**：`present <talk> --subtitles --avatar` 将已发送的消息传给本机运行的 TC Streaming 状态服务器，只传文字，不含语音。
+
+`pdf`、`share`、`receive`、`vault sync`、`deck evaluate --vision`，以及 PDF、PPTX、PNG 和视频导出会在后台运行已安装的 Chrome、Edge 或 Chromium。可用 `TC_PRESENTER_BROWSER` 指定其他浏览器的路径，或运行 `npx playwright-core install chromium` 安装。
 
 ## AI 设置
 

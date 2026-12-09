@@ -1,20 +1,12 @@
 import { Eye, ListPlus, Paperclip, Send, X } from 'lucide-preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { t } from '../../i18n'
+import { readFile } from './files'
 import { splitMarkdown } from './markdown'
-import { IMAGE_TYPES, MAX_ASSET_BYTES, MAX_TEXT, VIDEO_TYPES, assetId, kindForMime, mediaItem, textItem } from './model'
-import type { Asset, NewItem } from './model'
+import { IMAGE_TYPES, MAX_ASSET_BYTES, MAX_TEXT, VIDEO_TYPES, kindForMime, mediaItem, textItem } from './model'
+import type { NewItem } from './model'
 import type { AssetData } from './store'
 import { Markdown } from './Timeline'
-
-export async function readFile(file: Blob): Promise<AssetData> {
-  const name = file instanceof File && file.name ? `${file.name}: ` : ''
-  if (!kindForMime(file.type)) throw new Error(name + t('chat.fileUnsupported'))
-  if (file.size > MAX_ASSET_BYTES) throw new Error(name + t('chat.fileTooLarge'))
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  const asset: Asset = { id: await assetId(bytes), mime: file.type, size: bytes.length }
-  return { asset, blob: new Blob([bytes], { type: file.type }) }
-}
 
 export const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files')
 

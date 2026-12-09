@@ -4,10 +4,13 @@ import { createProvider, fromSharedNodeScope, toolResult } from '@tik-choco/mist
 import type { Json, Provider } from '@tik-choco/mistlib-mcp'
 import { createSharedNode } from '../aiNetwork'
 import { localNodeId } from '../mistNode'
-import { agentTools } from './tools'
+import * as store from '../../features/chat/store'
+import { createAgentTools } from './tools'
 import type { AgentTool, Preview } from './tools'
 
 export interface Approval { tool: AgentTool; preview: Preview; answer: (allowed: boolean) => void }
+
+export const agentTools = createAgentTools(store)
 
 let approval: Approval | null = null
 const listeners = new Set<(approval: Approval | null) => void>()

@@ -440,9 +440,10 @@ export function parseLinkHash(hash: string): TalkLink | null {
   return match && { room: match[1], publicKey: match[2], secret: match[3] }
 }
 
-export async function createLink(): Promise<{ link: TalkLink; privateKey: CryptoKey }> {
+/** The app keeps the key inside the browser; the CLI has to store it itself. */
+export async function createLink(extractable = false): Promise<{ link: TalkLink; privateKey: CryptoKey }> {
   const hex = [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-  const pair = await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify']) as CryptoKeyPair
+  const pair = await crypto.subtle.generateKey('Ed25519', extractable, ['sign', 'verify']) as CryptoKeyPair
   return {
     privateKey: pair.privateKey,
     link: {

@@ -154,8 +154,8 @@ export async function deleteTalk(id: string): Promise<void> {
   changed(true)
 }
 
-/** Merges a vault state into whatever is stored now, so edits made since its snapshot survive. */
-export async function applyState(next: TalkState): Promise<void> {
+/** Merges a vault state into whatever is stored now, so edits made since its snapshot survive. The CLI passes the user's own edits this way. */
+export async function applyState(next: TalkState, edited = false): Promise<void> {
   await transact('readwrite', async (tx) => {
     const current = await readAll(tx)
     const merged = mergeState(current, next)
@@ -168,7 +168,7 @@ export async function applyState(next: TalkState): Promise<void> {
     }
     await collectAssets(tx)
   })
-  changed()
+  changed(edited)
 }
 
 // ---- Assets ---------------------------------------------------------------

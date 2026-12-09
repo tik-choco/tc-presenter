@@ -1,35 +1,9 @@
 import assert from 'node:assert/strict'
-import { execFile, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import { after, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { build } from 'vite'
+import { test } from 'node:test'
+import { setup } from './lib/cli.mjs'
 
-// Built inside node_modules so that the bundle finds its packages.
-const root = fileURLToPath(new URL('..', import.meta.url))
-const outDir = path.join(root, 'node_modules/.tmp/cli-test')
-await build({ configFile: path.join(root, 'cli/vite.config.ts'), logLevel: 'error', build: { outDir } })
-const main = path.join(outDir, 'main.js')
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-presenter-cli-'))
-after(() => fs.rmSync(temp, { recursive: true }))
-
-const at = (name) => path.join(temp, name)
-const spawn = (dir, args, input = '') => spawnSync(process.execPath, [main, ...args, '--dir', at(dir)], { input, encoding: 'utf8' })
-const library = (dir) => ({
-  run(args, input) {
-    const { status, stdout, stderr } = spawn(dir, [...args, '--json'], input)
-    assert.equal(status, 0, stderr)
-    return JSON.parse(stdout)
-  },
-  fails(args, reason, input) {
-    const { status, stdout, stderr } = spawn(dir, args, input)
-    assert.equal(status, 1)
-    assert.equal(stdout, '')
-    assert.match(stderr, reason)
-  },
-})
+const { at, exec, start, library } = await setup('cli-test')
 const texts = ({ messages }) => messages.map(({ markdown }) => markdown)
 fs.writeFileSync(at('dummy.png'), 'dummy image')
 
@@ -105,11 +79,13 @@ test('an exported file restores the presentation and its media elsewhere', () =>
 test('commands running at the same time keep each other\'s edits', async () => {
   fs.writeFileSync(at('line.md'), 'line')
   // The library itself is also created by whichever command comes first.
-  const start = (args) => new Promise((resolve, reject) => {
-    execFile(process.execPath, [main, ...args, '--dir', at('parallel'), '--json'], (error, stdout) => (error ? reject(error) : resolve(JSON.parse(stdout))))
-  })
-  const [{ talkId }] = await Promise.all(['one', 'two', 'three', 'four'].map((title) => start(['create', title])))
-  await Promise.all(Array.from({ length: 6 }, () => start(['add', talkId, at('line.md')])))
+  const run = async (args) => {
+    const { status, stdout, stderr } = await start('parallel', [...args, '--json']).done
+    assert.equal(status, 0, stderr)
+    return JSON.parse(stdout)
+  }
+  const [{ talkId }] = await Promise.all(['one', 'two', 'three', 'four'].map((title) => run(['create', title])))
+  await Promise.all(Array.from({ length: 6 }, () => run(['add', talkId, at('line.md')])))
   const { talks } = library('parallel').run(['list'])
   assert.equal(talks.length, 4)
   assert.equal(talks.find((talk) => talk.talkId === talkId).prepared, 6)
@@ -118,5 +94,5 @@ test('commands running at the same time keep each other\'s edits', async () => {
 test('control characters in a message do not reach the terminal', () => {
   const { run } = library('terminal')
   const { talkId } = run(['create', 'Talk', '-'], 'a\u001b[31mb\u009bc')
-  assert.match(spawn('terminal', ['get', talkId]).stdout, /a\[31mbc\n$/)
+  assert.match(exec('terminal', ['get', talkId]).stdout, /a\[31mbc\n$/)
 })

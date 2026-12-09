@@ -745,6 +745,8 @@ export interface EvaluateDeckOptions {
   useVisionJudge?: boolean
   /** Optional vision ref; omitted uses the vision task model or shared default. */
   visionRef?: ModelRefV1 | null
+  /** Renders a slide to a PNG data URI where this process has no DOM (the CLI). */
+  renderSlide?: (slide: Slide, theme: DeckTheme, pageTotal: number) => Promise<string | null>
   signal?: AbortSignal
 }
 

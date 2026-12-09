@@ -11,7 +11,7 @@ import type { ModelRefV1 } from '@tik-choco/mistai/llm-config'
 // subset of slides rather than the whole deck, since every sampled slide
 // costs an offscreen render plus image tokens.
 import { requestChatCompletion, type ChatContentPart, type MultimodalChatMessage } from '../llm'
-import type { Deck, Slide } from '../../types'
+import type { Deck, EvaluateDeckOptions, Slide } from '../../types'
 import { extractJson } from './json'
 import { clamp01, finalFormSlides } from './rules'
 import { renderSlideToPng } from './visionRender'
@@ -42,6 +42,7 @@ export interface VisionJudgeResult {
 }
 
 export interface RunVisionJudgeOptions {
+  renderSlide?: EvaluateDeckOptions['renderSlide']
   /** Optional ref for the vision task. */
   modelRef?: ModelRefV1 | null
   signal?: AbortSignal
@@ -102,7 +103,7 @@ export async function runVisionJudge(deck: Deck, opts: RunVisionJudgeOptions): P
 
   const rendered: Slide[] = []
   for (const slide of slides) {
-    const png = await renderSlideToPng(slide, deck.theme, deck.slides.length)
+    const png = await (opts.renderSlide ?? renderSlideToPng)(slide, deck.theme, deck.slides.length)
     if (!png) continue
     rendered.push(slide)
     parts.push({ type: 'text', text: `--- Slide #${slide.index}: "${slide.title.text}" ---` })

@@ -26,7 +26,7 @@ import type { JSX } from 'preact'
 import { FileDown, FileText, Film, ImagePlus, Trash2 } from 'lucide-preact'
 import './editor.css'
 import { t } from '../../i18n'
-import { createBlankDeck, createBlankSlide } from '../../lib/blankDeck'
+import { bodyToBlocks, createBlankDeck, createBlankSlide } from '../../lib/blankDeck'
 import { deleteDeck, listDecks, loadDeck, saveDeck } from '../../lib/kv'
 import { emptyLlmConfig, loadLlmConfig, needsGenerationModel, subscribeLlmConfig, type SharedLlmConfigV1 } from '../../lib/llmConfig'
 import {
@@ -248,18 +248,6 @@ async function resizeImageForUpload(file: File): Promise<string | null> {
   }
 }
 
-/** A slide with `blocks` empty renders exclusively from `body`/`visual` (see
- * types.ts's Slide.blocks doc) — adding the first image block would silently
- * switch that slide to block-rendering and drop its existing bullets/visual.
- * Carries them over as equivalent blocks so the switch is lossless. */
-function migrateBodyToBlocks(slide: Slide): PositionedBlock[] {
-  const blocks: PositionedBlock[] = []
-  for (const paragraph of slide.body.paragraphs) blocks.push({ kind: 'paragraph', text: paragraph })
-  if (slide.body.bullets.length > 0) blocks.push({ kind: 'bulletList', bullets: slide.body.bullets })
-  if (slide.visual.kind !== 'none') blocks.push({ kind: 'visual', visual: slide.visual })
-  return blocks
-}
-
 interface ImageBlockEditorProps {
   block: ImageRefBlock
   describing: boolean
@@ -356,7 +344,7 @@ function ImageBlocksField({ slide, deckLang, onChange, onDescribed }: ImageBlock
         assetId,
         fit: 'contain',
       }
-      const base = blocks.length > 0 ? blocks : migrateBodyToBlocks(slide)
+      const base = blocks.length > 0 ? blocks : bodyToBlocks(slide)
       onChange({ blocks: [...base, newBlock] })
 
       setDescribingIds((prev) => new Set(prev).add(assetId))

@@ -17,7 +17,7 @@ const adapter: VaultAdapter<TalkState> = {
   snapshot: async () => mergeState(await readState(), { talks: [], deleted: [] }),
   parse: parseState,
   merge: mergeState,
-  apply: applyState,
+  apply: (next) => applyState(next),
   subscribe: subscribeEdits,
   parts: {
     maxBytes: MAX_ASSET_BYTES,

@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build && npm run build:cli",
-    "build:cli": "vite build --config cli/vite.config.ts",
+    "build:cli": "vite build --config cli/vite.config.ts && vite build --config cli/engine/vite.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "node --test scripts/test-*.mjs"
@@ -22,6 +22,7 @@
     "@tik-choco/mistlib-web": "0.3.1-beta.5",
     "@tik-choco/mistseed": "0.2.0",
     "@tik-choco/mistvault": "^0.4.0",
+    "ajv": "^8.20.0",
     "dompurify": "^3.5.1",
     "highlight.js": "^11.12.0",
     "html-to-image": "^1.11.13",
@@ -30,6 +31,7 @@
     "lucide-preact": "^1.16.0",
     "marked": "^18.4.1",
     "mediabunny": "^1.50.9",
+    "playwright-core": "^1.65.2",
     "pptxgenjs": "^4.0.1",
     "preact": "^10.29.1",
     "three": "^0.180.0"

@@ -55,7 +55,7 @@ export const evaluateDeck: EvaluateDeckFn = async (deck: Deck, opts?: EvaluateDe
   // concurrent LLM calls bounded to one at a time, which matters for local
   // (Ollama/LM Studio) providers that only serve one request at a time.
   const vision = useVisionJudge
-    ? await runVisionJudge(deck, { modelRef: opts?.visionRef, signal: opts?.signal })
+    ? await runVisionJudge(deck, { modelRef: opts?.visionRef, renderSlide: opts?.renderSlide, signal: opts?.signal })
     : null
 
   const metrics: MetricScore[] = []
