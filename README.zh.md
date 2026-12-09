@@ -78,7 +78,7 @@ tc-streaming output stop record
 
 `share`、`receive`、`vault sync`、`evaluate --vision`，以及除 JSON 和 HTML 之外的导出，会在后台运行已安装的 Chrome、Edge 或 Chromium。可用 `TC_PRESENTER_BROWSER` 指定其他浏览器的路径，或运行 `npx playwright-core install chromium` 安装。
 
-`npm run test:e2e` 通过 P2P 连接构建后的应用与 CLI 进行检查；如有 MISTL（`MISTL_BIN`）和 TC Streaming（`TC_STREAMING_CLI`），也会检查与它们的协作。通信只在本机进行。在无法使用 Chromium 沙箱的环境中，请加上 `TC_STREAMING_NO_SANDBOX=1` 运行；MISTL 的测试需要能写入当前用户临时目录的 `mistl`。
+`npm run test:e2e` 通过 P2P 连接构建后的应用与 CLI 进行检查；如有 MISTL（`MISTL_BIN`）和 TC Streaming（`TC_STREAMING_CLI`），也会检查与它们的协作。通信只在本机进行。TC Streaming 不会关闭 Chromium 的沙箱，因此在无法使用沙箱的环境中（可用 `tc-streaming doctor` 确认）会跳过录制测试；MISTL 的测试需要能写入当前用户临时目录的 `mistl`。
 
 ## AI 设置
 

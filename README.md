@@ -78,7 +78,7 @@ tc-streaming output stop record
 
 `share`, `receive`, `vault sync`, `evaluate --vision` and all exports but JSON and HTML run an installed Chrome, Edge or Chromium in the background. Set `TC_PRESENTER_BROWSER` to the path of another one, or install one with `npx playwright-core install chromium`.
 
-`npm run test:e2e` checks the built app and the CLI together over P2P, and with MISTL (`MISTL_BIN`) and TC Streaming (`TC_STREAMING_CLI`) where they are available. It stays on this machine. Where Chromium's sandbox is not available, run it with `TC_STREAMING_NO_SANDBOX=1`; the MISTL test needs a `mistl` that can write to the temporary directory of this user.
+`npm run test:e2e` checks the built app and the CLI together over P2P, and with MISTL (`MISTL_BIN`) and TC Streaming (`TC_STREAMING_CLI`) where they are available. It stays on this machine. TC Streaming keeps Chromium's sandbox, so where it is not available (`tc-streaming doctor` tells) the recording tests are skipped; the MISTL test needs a `mistl` that can write to the temporary directory of this user.
 
 ## AI settings
 

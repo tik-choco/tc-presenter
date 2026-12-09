@@ -78,7 +78,7 @@ tc-streaming output stop record
 
 `share`、`receive`、`vault sync`、`evaluate --vision` と、JSON・HTML 以外の書き出しは、インストール済みの Chrome、Edge、Chromium を裏で動かします。別のブラウザーは `TC_PRESENTER_BROWSER` にパスを指定します。ない場合は `npx playwright-core install chromium` でインストールできます。
 
-`npm run test:e2e` は、ビルドしたアプリと CLI を P2P でつないで確かめます。MISTL（`MISTL_BIN`）と TC Streaming（`TC_STREAMING_CLI`）があれば、それらとの連携も確かめます。通信はこの端末の中だけで行います。Chromium のサンドボックスを使えない環境では `TC_STREAMING_NO_SANDBOX=1` を付けて実行します。MISTL のテストには、このユーザーの一時ディレクトリに書き込める `mistl` が必要です。
+`npm run test:e2e` は、ビルドしたアプリと CLI を P2P でつないで確かめます。MISTL（`MISTL_BIN`）と TC Streaming（`TC_STREAMING_CLI`）があれば、それらとの連携も確かめます。通信はこの端末の中だけで行います。TC Streaming は Chromium のサンドボックスを外さないため、サンドボックスを使えない環境（`tc-streaming doctor` で分かります）では録画のテストを飛ばします。MISTL のテストには、このユーザーの一時ディレクトリに書き込める `mistl` が必要です。
 
 ## AI 設定
 

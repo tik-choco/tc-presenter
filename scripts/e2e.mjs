@@ -301,8 +301,13 @@ for (const format of ['chat', 'slides']) {
     const said = received.filter(({ type, command }) => type === 'avatar' && command.type === 'say').map(({ command }) => command)
     assert.deepEqual(said.map(({ text }) => text), LINES)
     for (const { audioBase64 } of said) assert.equal(Buffer.from(audioBase64, 'base64').subarray(0, 4).toString(), 'RIFF')
-    const subtitles = JSON.stringify(received.filter(({ type }) => type.startsWith('subtitle')))
-    for (const line of LINES) assert.ok(subtitles.includes(line), `${line} is a subtitle`)
+    // Stage Link v1: one subtitle per line, under the line ID the avatar got, and none
+    // made by TC Streaming from what the avatar says.
+    const subtitles = received.filter(({ type }) => type === 'subtitle').map(({ line }) => line)
+    const shown = [...new Map(subtitles.map((line) => [line.id, line])).values()]
+    assert.deepEqual(shown.map(({ text }) => text), LINES, 'every line is a subtitle once')
+    assert.deepEqual(shown.map(({ id }) => id), said.map(({ lineId }) => lineId), 'the subtitle and the avatar share the line ID')
+    assert.ok(subtitles.every(({ source }) => source === 'core'), 'no subtitle comes from the avatar')
     socket.close()
     await studio('stop')
   })
