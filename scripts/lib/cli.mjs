@@ -73,7 +73,7 @@ export async function setup(name, { engine = false } = {}) {
       assert.match(stderr, reason)
     },
   })
-  return { at, exec, start, library }
+  return { at, exec, start, library, main }
 }
 
 export async function until(check, what, ms = 60_000) {

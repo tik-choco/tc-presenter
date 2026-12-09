@@ -52,7 +52,7 @@ tc-presenter add-media <talk> photo.png --caption "说明"
 tc-presenter present <talk>
 ```
 
-使用 `edit`、`move`、`delete`、`set` 和 `delete-talk` 进行修改，运行 `tc-presenter --help` 可查看全部命令。消息和幻灯片用编号或 ID 指定。讲稿按与应用相同的规则拆分为消息；幻灯片以 `#`、`##` 标题和 `---` 分页，也可以用 `get --json` 输出的 JSON 编辑。`-` 表示读取标准输入，`--json` 输出与 MCP 工具字段相同的 JSON。
+使用 `edit`、`move`、`delete`、`set` 和 `delete-talk` 进行修改，运行 `tc-presenter --help` 可查看全部命令。消息和幻灯片用编号或 ID 指定。讲稿按与应用相同的规则拆分为消息；幻灯片以 `#`、`##` 标题和 `---` 分页，也可以用 `get --json` 输出的 JSON 编辑。`-` 表示读取标准输入，`--json` 输出与 MCP 工具字段相同的 JSON。与 TC Streaming 相同，`--json`、`--dir` 和 `--help` 也可以写在命令之前（`tc-presenter --json list`）。
 
 CLI 的演示保存在用户数据目录中（Linux 为 `~/.local/share/tc-presenter`），可用 `--dir` 或 `TC_PRESENTER_DIR` 更改。`export` 生成的文件包含演示及其图片和视频，未加密。如果导入处已有同一演示，则会合并两者，每条消息或每张幻灯片保留较新的编辑。
 
@@ -61,7 +61,7 @@ CLI 的演示保存在用户数据目录中（Linux 为 `~/.local/share/tc-prese
 - **文件**：`export` 按扩展名导出供 `import` 使用的 JSON、HTML（聊天式）、PDF，以及 PPTX、PNG 或无声 MP4（幻灯片）。`--sent` 会排除尚未展示的内容。
 - **共享**：`share` 输出可在应用中打开的观众链接，并持续共享直到按下 Ctrl+C；`present --share` 可同时演示和共享。`receive` 显示他人共享的演示，或以上述格式保存。
 - **MistVault**：将 CLI 的演示与应用同步。用 `vault import -` 读入应用设置中的代码（若从 CLI 开始，则使用 `vault enable` 和 `vault code`），然后运行 `vault sync` 或 `vault sync --watch`。你的 mistl 节点需要在线。
-- **AI**：`generate "标题" source.md` 生成聊天式演示，加 `--slides` 则生成幻灯片；`evaluate` 为幻灯片评分（`--judge`、`--vision`）。默认使用 mistl 的 API（`mistl ai serve start`），也可用 `--ai-url` 或 `TC_PRESENTER_AI_URL` 指定兼容 OpenAI 的 API，并设置 `TC_PRESENTER_AI_MODEL` 和 `TC_PRESENTER_AI_KEY`。与 TC Streaming 相同，CLI 通过 `mistl ai status` 查询 mistl 的 API 地址（`ai.api_listen`），查不到时使用 `127.0.0.1:6478`；可用 `TC_PRESENTER_MISTL` 指定其他 `mistl`。`--ai-room <房间>` 通过该 API 使用 mistl AI 房间中的模型（例如 `present --speak --speech-model tts-auto --ai-room <房间>`）；该房间须已在 mistl 中登记为使用方（consume）（`mistl ai external apply` 或其仪表板）。朗读的声音暂时失败时（无法连接、超时、429、502、503 或 504），会在 1 秒和 3 秒后重试，仍然失败的句子将不带声音显示。素材、幻灯片和朗读的文字会发送到该 API。
+- **AI**：`generate "标题" source.md` 生成聊天式演示，加 `--slides` 则生成幻灯片；`evaluate` 为幻灯片评分（`--judge`、`--vision`）。默认使用 mistl 的 API（`mistl ai serve start`），也可用 `--ai-url` 或 `TC_PRESENTER_AI_URL` 指定兼容 OpenAI 的 API，并设置 `TC_PRESENTER_AI_MODEL` 和 `TC_PRESENTER_AI_KEY`。与 TC Streaming 相同，CLI 通过 `mistl ai status` 查询 mistl 的 API 地址（`ai.api_listen`），查不到时使用 `127.0.0.1:6478`；可用 `TC_PRESENTER_MISTL` 指定其他 `mistl`。`--ai-room <房间>` 通过该 API 使用 mistl AI 房间中的模型（例如 `present --speak --speech-model tts-auto --ai-room <房间>`）；该房间须已在 mistl 中登记为使用方（consume）（`mistl ai external apply` 或其仪表板）。朗读的声音暂时失败时（无法连接、429、502、503 或 504），与 TC Streaming 相同，会在 1 秒后重试一次，仍然失败的句子以及 45 秒内未取得声音的句子将不带声音显示；若第一个要讲的项目失败，`present` 会在开始前结束，以便在观众到来前发现声音无法使用。素材、幻灯片和朗读的文字会发送到该 API。
 - **AI 智能体（MCP）**：在 MCP 客户端中注册命令 `tc-presenter mcp`，即可对 CLI 的演示使用与应用相同的工具。与应用不同，CLI 不会在更改前请求批准，是否批准由客户端决定。`present` 运行期间，智能体可以添加消息和图片、前进或后退，用 `status` 读取当前状态，用 `wait` 等待最后展示的内容朗读完成。
 - **其他程序**：`present` 的服务器只在本机提供：带声音的页面，以及 `/subtitles`（在透明页面上显示正在朗读的句子）、`/state`（仅含已展示内容的当前状态 JSON）、`/feed`（Server-Sent Events：`state`、带文本、声音和 `lineId` 的 `line`、`line-end`、朗读完成的 `done`、`ended`）。任何录制或叠加工具都可以使用，TC Streaming 只是其中之一。这些内容以及传给 TC Streaming 的内容遵循 [Stage Link v1](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/stage-link-v1.md)（`tc-stage-link/1`）。
 - **TC Streaming**：演示页面可作为带画面和声音的输入源。`--subtitles` 会把朗读的每句话作为字幕传给 TC Streaming，`--avatar` 则由虚拟形象代替页面说话。无论虚拟形象自己的朗读（`tc-streaming avatar set --voice`）是否开启，它都会播放由 `--speak` 生成的声音，下一句会等到虚拟形象说完这一句。字幕组件打开时，虚拟形象的气泡（`tc-streaming avatar set --captions`）不会显示与字幕行 ID 相同的句子，因此同一句不会出现在两处；没有字幕组件时，句子会显示在气泡中。以下示例可在没有屏幕的环境中录制演示：

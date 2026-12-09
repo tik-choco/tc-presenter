@@ -215,6 +215,13 @@ test('the voice is found through mistl, and asked again when it fails for a mome
   assert.equal(refused.status, 1)
   assert.match(refused.stderr, /could not be read aloud: no such voice/)
   assert.equal(asked.length, 1)
+  // As TC Streaming does, a failure that may pass is asked again only once.
+  asked.length = 0
+  const busy = await listen((request, response) => { asked.push(request.url); response.writeHead(502, { 'Content-Type': 'application/json' }).end('{"error":{"message":"bad gateway"}}') })
+  const gaveUp = await start('voice', ['present', talkId, '--speak', '--ai-url', busy.url]).done
+  assert.equal(gaveUp.status, 1)
+  assert.match(gaveUp.stderr, /could not be read aloud: bad gateway/)
+  assert.equal(asked.length, 2)
   fails(['present', talkId, '--speak', '--ai-url', refusing.url, '--ai-room', 'demo'], /either --ai-url or --ai-room/)
   fails(['present', talkId, '--ai-room', 'demo'], /--speak/)
 })

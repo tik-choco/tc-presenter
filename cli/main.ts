@@ -23,7 +23,7 @@ ${[TALK_HELP, PRESENT_HELP, NETWORK_HELP, GENERATE_HELP, AI_HELP, MCP_HELP].join
 Pass - instead of a Markdown file to read standard input.
 ${BROWSER_HELP}
 
-Options
+Options, also before the command
   --json         Print JSON
   --dir <path>   Library to use (default: $TC_PRESENTER_DIR, or the user's data directory)
   -h, --help     Show this help
@@ -38,9 +38,23 @@ function defaultDir(): string {
   return path.join(data, 'tc-presenter')
 }
 
+/** Options of every command, which may also come before it, as in TC Streaming: "tc-presenter --dir <path> list". */
+const GLOBAL_OPTIONS = { json: flag, dir: string, help: { type: 'boolean', short: 'h' } } as const
+
+/** Moves the options that come before the command to its end. */
+function commandFirst(argv: string[]): string[] {
+  let index = 0
+  while (index < argv.length && argv[index].startsWith('-') && argv[index] !== '-') index += argv[index] === '--dir' ? 2 : 1
+  const before = argv.slice(0, index)
+  // Only the options of every command, so that a mistake is still told as one.
+  parseArgs({ args: before, options: GLOBAL_OPTIONS, allowPositionals: false })
+  return [...argv.slice(index), ...before]
+}
+
 async function main(argv: string[]): Promise<void> {
+  argv = commandFirst(argv)
   const [first] = argv
-  if (first === undefined || first === 'help' || first === '-h' || first === '--help') { process.stdout.write(HELP); return }
+  if (first === undefined || first === 'help' || (first.startsWith('-') && (argv.includes('-h') || argv.includes('--help')))) { process.stdout.write(HELP); return }
   // Some commands are two words: "vault status".
   const pair = argv.slice(0, 2).join(' ')
   const name = Object.hasOwn(commands, pair) ? pair : first
@@ -48,7 +62,7 @@ async function main(argv: string[]): Promise<void> {
   const command = commands[name]
   const { values, positionals } = parseArgs({
     args: argv.slice(name === pair && argv.length > 1 ? 2 : 1), allowPositionals: true,
-    options: { ...command.options, json: flag, dir: string, help: { type: 'boolean', short: 'h' } },
+    options: { ...command.options, ...GLOBAL_OPTIONS },
   }) as { values: Values; positionals: string[] }
   if (values.help) { process.stdout.write(HELP); return }
   const [least, most] = command.args

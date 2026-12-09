@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
-import { setup } from './lib/cli.mjs'
+import { cliEnv, setup } from './lib/cli.mjs'
 
-const { at, exec, start, library } = await setup('cli-test')
+const { at, exec, start, library, main } = await setup('cli-test')
 const texts = ({ items }) => items.map(({ markdown }) => markdown)
 fs.writeFileSync(at('dummy.png'), 'dummy image')
 
@@ -98,4 +99,18 @@ test('control characters in a message do not reach the terminal', () => {
   const { run } = library('terminal')
   const { talkId } = run(['create', 'Talk', '-'], 'a\u001b[31mb\u009bc')
   assert.match(exec('terminal', ['get', talkId]).stdout, /a\[31mbc\n$/)
+})
+
+test('the options of every command may also come before it, as in TC Streaming', () => {
+  const cli = (args, input = '') => spawnSync(process.execPath, [main, ...args], { input, encoding: 'utf8', env: { ...process.env, ...cliEnv } })
+  const created = cli(['--dir', at('front'), '--json', 'create', 'Talk', '-'], 'Hello.')
+  assert.equal(created.status, 0, created.stderr)
+  const { talkId } = JSON.parse(created.stdout)
+  const listed = cli([`--dir=${at('front')}`, 'list', '--json'])
+  assert.deepEqual(JSON.parse(listed.stdout).talks.map((talk) => talk.talkId), [talkId])
+  // Two words stay a command after the options.
+  assert.equal(JSON.parse(cli(['--json', '--dir', at('front'), 'vault', 'status']).stdout).enabled, false)
+  assert.match(cli(['--dir', at('front'), '--speak', 'list']).stderr, /Unknown option '--speak'/)
+  assert.match(cli(['--json']).stderr, /Unknown command: --json/)
+  assert.match(cli(['--dir', at('front'), '--help']).stdout, /^Usage: tc-presenter/)
 })
