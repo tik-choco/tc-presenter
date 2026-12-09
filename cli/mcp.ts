@@ -5,14 +5,33 @@
 import { createInterface } from 'node:readline'
 import { Ajv } from 'ajv'
 import { createAgentTools } from '../src/lib/agentTools/tools'
+import { string } from './command'
 import type { Command } from './command'
 import { readNarration } from './narration'
 import type { Store } from './store'
 
 export const MCP_HELP = `AI agents
-  mcp                                   Serve the presentations to an MCP client over standard input and output:
+  mcp [--access <read | write | all>]   Serve the presentations to an MCP client over standard input and output:
                                         write them, show them step by step (next, back), and follow
-                                        a running present (status, wait)`
+                                        a running present (status, wait). --access limits the client to
+                                        reading (read), also creating, adding and stepping (write),
+                                        or also editing and deleting (all, the default)`
+
+const ACCESS = ['read', 'write', 'all'] as const
+type Access = typeof ACCESS[number]
+
+/** What a tool needs, by its annotations: changes that overwrite or remove what is there need all. */
+function needs({ readOnlyHint, destructiveHint }: { readOnlyHint?: boolean; destructiveHint?: boolean }): Access {
+  return readOnlyHint ? 'read' : destructiveHint === false ? 'write' : 'all'
+}
+
+const allows = (access: Access, need: Access) => ACCESS.indexOf(need) <= ACCESS.indexOf(access)
+
+function accessOf(value: unknown): Access {
+  if (value === undefined) return 'all'
+  if (!ACCESS.includes(value as Access)) throw new Error('--access must be read, write or all')
+  return value as Access
+}
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 
@@ -33,16 +52,17 @@ function toolsOf(store: Store) {
     narration: async (id) => readNarration(store, id),
   })
   const ajv = new Ajv()
-  return new Map(tools.map((tool) => [tool.name, { ...tool, validate: ajv.compile(tool.definition.inputSchema) }]))
+  return new Map(tools.map((tool) => [tool.name, { ...tool, need: needs(tool.definition.annotations ?? {}), validate: ajv.compile(tool.definition.inputSchema) }]))
 }
 
-export async function serveMcp(store: Store, input: NodeJS.ReadableStream, send: (message: object) => void): Promise<void> {
+export async function serveMcp(store: Store, input: NodeJS.ReadableStream, send: (message: object) => void, access: Access = 'all'): Promise<void> {
   const tools = toolsOf(store)
   const running = new Map<unknown, AbortController>()
 
   async function call(id: unknown, params: Record<string, any>): Promise<object> {
     const tool = tools.get(params.name)
     if (!tool) throw new RpcError(-32602, `Unknown tool: ${params.name}`)
+    if (!allows(access, tool.need)) return { content: [{ type: 'text', text: `${tool.name} is not allowed; serve with "tc-presenter mcp --access ${tool.need}" to allow it` }], isError: true }
     const args: Record<string, unknown> = params.arguments ?? {}
     const controller = new AbortController()
     running.set(id, controller)
@@ -65,7 +85,7 @@ export async function serveMcp(store: Store, input: NodeJS.ReadableStream, send:
         capabilities: { tools: {} }, serverInfo: { name: 'tc-presenter', title: 'TC Presenter', version: '1.0.0' },
       }
       case 'ping': return {}
-      case 'tools/list': return { tools: [...tools.values()].map(({ name, definition }) => ({ name, ...definition })) }
+      case 'tools/list': return { tools: [...tools.values()].filter(({ need }) => allows(access, need)).map(({ name, definition }) => ({ name, ...definition })) }
       case 'tools/call': return call(id, params)
       default: throw new RpcError(-32601, `Unknown method: ${method}`)
     }
@@ -95,5 +115,9 @@ export async function serveMcp(store: Store, input: NodeJS.ReadableStream, send:
 }
 
 export const mcpCommands: Record<string, Command> = {
-  mcp: { args: [0, 0], run: (store) => serveMcp(store, process.stdin, (message) => process.stdout.write(`${JSON.stringify(message)}\n`)) },
+  mcp: {
+    args: [0, 0],
+    options: { access: string },
+    run: (store, _, values) => serveMcp(store, process.stdin, (message) => process.stdout.write(`${JSON.stringify(message)}\n`), accessOf(values.access)),
+  },
 }

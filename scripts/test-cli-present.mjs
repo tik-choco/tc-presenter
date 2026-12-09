@@ -334,3 +334,32 @@ test('an MCP client reads and edits the presentations', () => {
   assert.equal(answers.get(6).error.code, -32601)
   assert.deepEqual(run(['list']).talks.map(({ title }) => title).sort(), ['By agent', 'Talk'])
 })
+
+test('an MCP client gets only the tools its access allows', () => {
+  const { run } = library('mcp-access')
+  const { talkId } = run(['create', 'Talk', '-'], 'First.')
+  const serve = (access, calls) => {
+    const messages = [{ id: 0, method: 'tools/list' }, ...calls.map(([name, args], index) => ({ id: index + 1, method: 'tools/call', params: { name, arguments: args } }))]
+    const { status, stdout, stderr } = exec('mcp-access', ['mcp', '--access', access], messages.map((message) => JSON.stringify({ jsonrpc: '2.0', ...message })).join('\n'))
+    assert.equal(status, 0, stderr)
+    return new Map(stdout.trim().split('\n').map((text) => JSON.parse(text)).map((answer) => [answer.id, answer.result]))
+  }
+  const names = (answers) => answers.get(0).tools.map(({ name }) => name).sort()
+
+  const read = serve('read', [['get', { talkId }], ['add', { talkId, markdown: 'Second.' }]])
+  assert.deepEqual(names(read), ['get', 'list', 'status', 'wait'])
+  assert.equal(read.get(1).isError, undefined)
+  assert.equal(read.get(2).isError, true)
+  assert.match(read.get(2).content[0].text, /--access write/)
+
+  const write = serve('write', [['add', { talkId, markdown: 'Second.' }], ['delete', { talkId, itemIds: [run(['get', talkId]).items[0].id] }]])
+  assert.ok(names(write).includes('add') && !names(write).includes('edit') && !names(write).includes('delete'))
+  assert.equal(write.get(1).isError, undefined)
+  assert.match(write.get(2).content[0].text, /--access all/)
+  assert.equal(run(['get', talkId]).items.length, 2)
+
+  assert.ok(names(serve('all', [])).includes('delete'))
+  const { status, stderr } = exec('mcp-access', ['mcp', '--access', 'admin'], '')
+  assert.notEqual(status, 0)
+  assert.match(stderr, /--access must be read, write or all/)
+})
