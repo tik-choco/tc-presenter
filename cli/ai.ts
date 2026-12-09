@@ -2,19 +2,20 @@
 // They read their settings from localStorage; here it only exists in memory.
 import { note, string } from './command'
 import type { Values } from './command'
+import { findMistlApi } from './mistl'
 
 export const AI_HELP = `Model options of generate, evaluate and present --speak
-  --ai-url <url>                        An OpenAI-compatible API (default: $TC_PRESENTER_AI_URL, or mistl's)
+  --ai-url <url>                        An OpenAI-compatible API (default: $TC_PRESENTER_AI_URL, or mistl's,
+                                        where "mistl ai status" says it serves; mistl is $TC_PRESENTER_MISTL)
+  --ai-room <room>                      The models of a mistl AI room, through mistl's API
   --model <id>, --worker-model <id>, --vision-model <id>
                                         Models for planning, for slides and for looking at slides
                                         (default: $TC_PRESENTER_AI_MODEL, or the first one of the API)
   $TC_PRESENTER_AI_KEY is the API key, if one is needed.`
 
-export const aiOptions = { 'ai-url': string, model: string, 'worker-model': string, 'vision-model': string } as const
+export const aiOptions = { 'ai-url': string, 'ai-room': string, model: string, 'worker-model': string, 'vision-model': string } as const
 
 interface Endpoint { baseUrl: string; apiKey: string }
-
-const MISTL_URL = 'http://127.0.0.1:6478/v1'
 
 function memoryStorage(): Storage {
   const values = new Map<string, string>()
@@ -28,12 +29,24 @@ function memoryStorage(): Storage {
   }
 }
 
+/** The API of mistl that was found, for what to do when it does not answer. */
+const mistlUrls = new Set<string>()
+
 /** What to do when nothing answers at `baseUrl`. */
-export const noAnswer = (baseUrl: string) => `No AI answers at ${baseUrl}. ${baseUrl === MISTL_URL ? 'Start mistl\'s with "mistl ai serve start", or set' : 'Check'} --ai-url`
+export const noAnswer = (baseUrl: string) => `No AI answers at ${baseUrl}. ${[...mistlUrls].some((url) => baseUrl.startsWith(url)) ? 'Start mistl\'s with "mistl ai serve start", or set' : 'Check'} --ai-url`
 
 /** The API the options name, and a localStorage for the app's modules. */
-export function aiEndpoint(values: Values): Endpoint {
-  const baseUrl = String(values['ai-url'] ?? (process.env.TC_PRESENTER_AI_URL || MISTL_URL)).replace(/\/+$/, '')
+export async function aiEndpoint(values: Values): Promise<Endpoint> {
+  const room = values['ai-room']
+  if (room !== undefined && values['ai-url'] !== undefined) throw new Error('Use either --ai-url or --ai-room')
+  if (room !== undefined && !String(room).trim()) throw new Error('--ai-room is empty')
+  let url = room === undefined ? values['ai-url'] ?? process.env.TC_PRESENTER_AI_URL : undefined
+  if (!url) {
+    const mistl = (await findMistlApi()).url
+    mistlUrls.add(mistl)
+    url = room === undefined ? mistl : `${mistl}/rooms/${encodeURIComponent(String(room).trim())}`
+  }
+  const baseUrl = String(url).replace(/\/+$/, '')
   if (!/^https?:\/\//.test(baseUrl)) throw new Error('--ai-url must be an http URL')
   Object.defineProperty(globalThis, 'localStorage', { value: memoryStorage(), configurable: true })
   return { baseUrl, apiKey: process.env.TC_PRESENTER_AI_KEY ?? '' }
@@ -41,7 +54,7 @@ export function aiEndpoint(values: Values): Endpoint {
 
 /** Checks that the API answers, and returns the last problem that the app's modules met and hid. */
 export async function setupAi(values: Values): Promise<{ problem: () => string }> {
-  const { baseUrl, apiKey } = aiEndpoint(values)
+  const { baseUrl, apiKey } = await aiEndpoint(values)
   let model = String(values.model ?? process.env.TC_PRESENTER_AI_MODEL ?? '')
   let response
   try {

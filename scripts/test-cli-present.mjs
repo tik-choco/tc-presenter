@@ -181,6 +181,44 @@ test('the avatar of TC Streaming speaks what is sent from now on', async () => {
   fails(['present', talkId, '--now'], /--auto/)
 })
 
+test('the voice is found through mistl, and asked again when it fails for a moment', { skip: process.platform === 'win32' && 'a shell script stands for mistl', timeout: 60_000 }, async () => {
+  const asked = []
+  let failures = 1
+  const ai = await listen((request, response) => {
+    asked.push(request.url)
+    if (failures-- > 0) response.writeHead(503, { 'Content-Type': 'application/json' }).end('{"error":{"message":"busy"}}')
+    else response.writeHead(200, { 'Content-Type': 'audio/wav' }).end(wav())
+  })
+  const streaming = await listen((request, response) => response.writeHead(200, { 'X-Avatar-Connected': 'true' }).end())
+  // What "mistl ai status" prints, where only the serving address matters.
+  const mistl = at('mistl')
+  fs.writeFileSync(mistl, `#!/bin/sh\necho '{"serving": "0.0.0.0:${new URL(ai.url).port}"}'\n`, { mode: 0o755 })
+  const env = { TC_PRESENTER_MISTL: mistl }
+  const { run, fails } = library('voice', env)
+  const { talkId } = run(['create', 'Talk', '-'], 'Before.\n\nAfter.')
+  run(['next', talkId])
+  const server = start('voice', ['present', talkId, '--speak', '--ai-room', 'demo room', '--avatar', '--streaming-url', streaming.url, '--json'], env)
+  await until(() => server.child.exitCode !== null || server.out.stdout.includes('\n'), 'the server')
+  run(['next', talkId])
+  await until(() => streaming.received.length, 'the line', 20_000)
+  assert.deepEqual(asked, ['/v1/rooms/demo%20room/audio/speech', '/v1/rooms/demo%20room/audio/speech'])
+  assert.equal(streaming.received[0][1].audioBase64, wav().toString('base64'))
+  assert.equal((await server.stop()).status, 0)
+
+  // What does not pass by itself is not asked again.
+  failures = 0
+  asked.length = 0
+  const refusing = await listen((request, response) => { asked.push(request.url); response.writeHead(400, { 'Content-Type': 'application/json' }).end('{"error":{"message":"no such voice"}}') })
+  run(['restart', talkId])
+  // Not run with `fails`, which would block the server in this process.
+  const refused = await start('voice', ['present', talkId, '--speak', '--ai-url', refusing.url]).done
+  assert.equal(refused.status, 1)
+  assert.match(refused.stderr, /could not be read aloud: no such voice/)
+  assert.equal(asked.length, 1)
+  fails(['present', talkId, '--speak', '--ai-url', refusing.url, '--ai-room', 'demo'], /either --ai-url or --ai-room/)
+  fails(['present', talkId, '--ai-room', 'demo'], /--speak/)
+})
+
 test('the next line waits until the avatar of TC Streaming has said this one', { timeout: 60_000 }, async () => {
   const asked = []
   let said = null

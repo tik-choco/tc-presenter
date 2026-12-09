@@ -11,6 +11,30 @@ import { build } from 'vite'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 
+/** For `skip`: the reason why tests that need a browser cannot run. */
+export const noBrowser = !process.env.TC_PRESENTER_BROWSER && !fs.existsSync(chromium.executablePath()) && 'run "npx playwright-core install chromium" first'
+
+/**
+ * The CLI keeps the browser's sandbox. Where this machine does not allow it (see "Chromium's sandbox"
+ * in the README), the tests run the CLI without it, and say so, rather than not at all.
+ */
+async function sandboxAvailable() {
+  if (noBrowser || process.env.TC_PRESENTER_NO_SANDBOX === '1') return false
+  try {
+    await (await chromium.launch({ executablePath: process.env.TC_PRESENTER_BROWSER || undefined, chromiumSandbox: true })).close()
+    return true
+  } catch {
+    console.warn('# The sandbox of Chromium is not available here; the CLI is tested without it (TC_PRESENTER_NO_SANDBOX=1)')
+    return false
+  }
+}
+
+/** What the CLI gets besides the environment: no mistl of this machine, and the sandbox where it works. */
+export const cliEnv = {
+  TC_PRESENTER_MISTL: path.join(os.tmpdir(), 'tc-presenter-test-no-mistl'),
+  ...(await sandboxAvailable() || noBrowser ? {} : { TC_PRESENTER_NO_SANDBOX: '1' }),
+}
+
 /** Builds into a directory inside node_modules, so that the bundle finds its packages. */
 export async function setup(name, { engine = false } = {}) {
   const outDir = path.join(root, 'node_modules/.tmp', name)
@@ -24,11 +48,11 @@ export async function setup(name, { engine = false } = {}) {
   after(() => { for (const child of children) child.kill('SIGKILL') })
   const at = (file) => path.join(temp, file)
   const command = (dir, args) => [main, ...args, '--dir', at(dir)]
-  const exec = (dir, args, input = '', env = {}) => spawnSync(process.execPath, command(dir, args), { input, encoding: 'utf8', env: { ...process.env, ...env }, timeout: 120_000 })
+  const exec = (dir, args, input = '', env = {}) => spawnSync(process.execPath, command(dir, args), { input, encoding: 'utf8', env: { ...process.env, ...cliEnv, ...env }, timeout: 120_000 })
 
   /** Runs a command without blocking this process, which may be serving it. */
   function start(dir, args, env = {}) {
-    const child = spawn(process.execPath, command(dir, args), { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] })
+    const child = spawn(process.execPath, command(dir, args), { env: { ...process.env, ...cliEnv, ...env }, stdio: ['pipe', 'pipe', 'pipe'] })
     children.add(child)
     child.on('close', () => children.delete(child))
     const out = { stdout: '', stderr: '' }
@@ -60,6 +84,3 @@ export async function until(check, what, ms = 60_000) {
   }
   throw new Error(`Timed out: ${what}`)
 }
-
-/** For `skip`: the reason why tests that need a browser cannot run. */
-export const noBrowser = !process.env.TC_PRESENTER_BROWSER && !fs.existsSync(chromium.executablePath()) && 'run "npx playwright-core install chromium" first'

@@ -34,18 +34,47 @@ export function sleep(ms: number, signal: AbortSignal): Promise<void> {
 
 export type Speak = (text: string) => Promise<Sound>
 
+/** Waits before each retry of a line whose sound failed for a reason that may pass. */
+export const SPEECH_RETRY_MS = [1_000, 3_000]
+
+/**
+ * Failures that may pass, as TC Streaming takes them: no connection, a timeout, an empty answer, or
+ * 429, 502, 503 or 504 (mistl's API answers 502 to the first request after a while without any).
+ * A refused key, an unknown model or voice, or a text that is too long stays as it is.
+ */
+export function transient(error: unknown): boolean {
+  if (error instanceof TypeError) return true
+  const { name, code, details } = (error ?? {}) as { name?: string; code?: string; details?: { status?: number } }
+  if (name === 'TimeoutError' || name === 'AbortError') return true
+  if (code === 'EMPTY_SOUND') return true
+  const status = details?.status
+  return typeof status === 'number' && [429, 502, 503, 504].includes(status)
+}
+
 /** The app's own client for speech (lib/tts.ts). */
-export async function setupSpeech(values: Values, pace: number): Promise<Speak> {
-  const connection = aiEndpoint(values)
+export async function setupSpeech(values: Values, pace: number, retryMs = SPEECH_RETRY_MS): Promise<Speak> {
+  const connection = await aiEndpoint(values)
   const { synthesizeSpeech } = await import('../src/lib/tts')
-  return async (text) => {
-    const blob = await synthesizeSpeech({ connection, model: String(values['speech-model'] ?? ''), voice: values.voice as string | undefined, text }).catch((error) => {
-      // fetch says no more than "fetch failed".
-      throw error instanceof TypeError ? new Error(noAnswer(connection.baseUrl)) : error
-    })
+  const once = async (text: string) => {
+    const blob = await synthesizeSpeech({ connection, model: String(values['speech-model'] ?? ''), voice: values.voice as string | undefined, text })
     const bytes = new Uint8Array(await blob.arrayBuffer())
-    if (!bytes.length) throw new Error('the AI answered without sound')
-    return { bytes, type: blob.type, ms: await durationOf(bytes) ?? estimateNarrationMs(text, pace) }
+    if (!bytes.length) throw Object.assign(new Error('the AI answered without sound'), { code: 'EMPTY_SOUND' })
+    return { bytes, type: blob.type }
+  }
+  return async (text) => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const { bytes, type } = await once(text)
+        return { bytes, type, ms: await durationOf(bytes) ?? estimateNarrationMs(text, pace) }
+      } catch (error) {
+        if (attempt < retryMs.length && transient(error)) {
+          await new Promise((resolve) => setTimeout(resolve, retryMs[attempt]))
+          continue
+        }
+        // fetch says no more than "fetch failed".
+        throw error instanceof TypeError ? new Error(noAnswer(connection.baseUrl)) : error
+      }
+    }
   }
 }
 

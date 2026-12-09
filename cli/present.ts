@@ -31,7 +31,7 @@ export const PRESENT_HELP = `Presenting from this machine
       [--auto] [--now]                  Go on by itself, to the end, and exit: from when the page is opened
                                         (--now: at once), as long as each text, sound or video takes
       [--pace <number>]                 Characters per second of texts that are not read aloud (${DEFAULT_FALLBACK_CPS})
-      [--speak] [--voice <name>] [--speech-model <id>] [--ai-url <url>]
+      [--speak] [--voice <name>] [--speech-model <id>] [--ai-url <url> | --ai-room <room>]
                                         Read messages and speaker notes aloud in the page
       [--share] [--app-url <url>]       Also share it over the network, as the share command does
       [--subtitles] [--avatar] [--streaming-url <url>]
@@ -229,13 +229,13 @@ export const presentCommands: Record<string, Command> = {
   present: {
     args: [1, 1],
     options: {
-      port: string, auto: flag, now: flag, pace: string, speak: flag, voice: string, 'speech-model': string, 'ai-url': aiOptions['ai-url'],
+      port: string, auto: flag, now: flag, pace: string, speak: flag, voice: string, 'speech-model': string, 'ai-url': aiOptions['ai-url'], 'ai-room': aiOptions['ai-room'],
       share: flag, 'app-url': string, subtitles: flag, avatar: flag, 'streaming-url': string,
     },
     run: async (store, [ref], values) => {
       const talk = talkOf(store, ref)
       const { id } = talk
-      for (const [option, needed] of [['now', ['auto']], ['voice', ['speak']], ['speech-model', ['speak']], ['ai-url', ['speak']], ['app-url', ['share']], ['streaming-url', ['subtitles', 'avatar']]] as const) {
+      for (const [option, needed] of [['now', ['auto']], ['voice', ['speak']], ['speech-model', ['speak']], ['ai-url', ['speak']], ['ai-room', ['speak']], ['app-url', ['share']], ['streaming-url', ['subtitles', 'avatar']]] as const) {
         if (values[option] !== undefined && !needed.some((name) => values[name])) throw new Error(`Use --${option} with --${needed.join(' or --')}`)
       }
       const pace = integer(values.pace, 'pace', [1, 100], DEFAULT_FALLBACK_CPS)

@@ -18,7 +18,7 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { chromium } from 'playwright-core'
-import { until } from './lib/cli.mjs'
+import { cliEnv, until } from './lib/cli.mjs'
 import { startRelay } from './lib/relay.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -34,7 +34,7 @@ after(async () => {
 
 const relay = await startRelay()
 cleanup.push(() => relay.close())
-const env = { ...process.env, TC_PRESENTER_RELAYS: relay.url }
+const env = { ...process.env, ...cliEnv, TC_PRESENTER_RELAYS: relay.url }
 
 const command = (dir, args) => ['--disable-warning=ExperimentalWarning', path.join(root, 'dist-cli/main.js'), ...args, '--json', '--dir', at(dir)]
 /** Never blocks this process: the relay is in it. */
@@ -170,7 +170,11 @@ test('both formats are synced between the CLI and the app through MISTL', { skip
   fs.mkdirSync(at('mistl'))
   const { room } = await cli('vault', ['vault', 'enable'])
   await node('config', 'set', 'network.signaling_relays', JSON.stringify([relay.url]))
-  await node('config', 'set', 'network.use_default_stun', 'false')
+  // Only this machine: no STUN. mistl 0.4.0-beta.2 and later replaced use_default_stun with ice_servers.
+  await node('config', 'set', 'network.ice_servers', '[]').catch((error) => {
+    if (!/unknown config field/.test(error.stderr ?? error.message)) throw error
+    return node('config', 'set', 'network.use_default_stun', 'false')
+  })
   await node('escrow', 'rooms', 'add', room)
   cleanup.push(() => node('daemon', 'stop'))
   // Also starts it.

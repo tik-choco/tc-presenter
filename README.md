@@ -61,10 +61,10 @@ The CLI keeps its own library in the user's data directory (`~/.local/share/tc-p
 - **Files** — `export` writes JSON for `import`, HTML (chat), PDF, PPTX, PNG or silent MP4 (slides), by the extension of the file. `--sent` leaves out what was not shown yet.
 - **Sharing** — `share` prints an audience link for the app and serves it until Ctrl+C; `present --share` does both. `receive` prints a presentation that someone shares, or saves it in one of the formats above.
 - **MistVault** — syncs the CLI's presentations with the app. Run `vault import -` with the code from the app's settings (or `vault enable` and `vault code` to start here), then `vault sync`, or `vault sync --watch`. Your mistl node has to be online.
-- **AI** — `generate "Title" source.md` writes a chat and, with `--slides`, slides; `evaluate` scores slides (`--judge`, `--vision`). They use mistl's API (`mistl ai serve start`) or any OpenAI-compatible one in `TC_PRESENTER_AI_URL`, with `TC_PRESENTER_AI_MODEL` and `TC_PRESENTER_AI_KEY`. The models of a mistl room are at `http://127.0.0.1:6478/v1/rooms/<room>` (for example `present --speak --speech-model tts-auto --ai-url …/v1/rooms/<room>`); if mistl's `ai.api_listen` is another address, use that one. Your sources, slides and spoken texts are sent there.
+- **AI** — `generate "Title" source.md` writes a chat and, with `--slides`, slides; `evaluate` scores slides (`--judge`, `--vision`). They use mistl's API (`mistl ai serve start`) or any OpenAI-compatible one in `--ai-url` or `TC_PRESENTER_AI_URL`, with `TC_PRESENTER_AI_MODEL` and `TC_PRESENTER_AI_KEY`. Like TC Streaming, the CLI asks `mistl ai status` where mistl's API listens (its `ai.api_listen`), and uses `127.0.0.1:6478` if mistl does not say; `TC_PRESENTER_MISTL` is the path of another `mistl`. `--ai-room <room>` uses the models of a mistl AI room through that API (for example `present --speak --speech-model tts-auto --ai-room <room>`); the room has to be one that mistl consumes (`mistl ai external apply`, or its dashboard). A sound that fails for a moment (no connection, a timeout, 429, 502, 503 or 504) is asked for again, after 1 and 3 seconds, before the line is shown without it. Your sources, slides and spoken texts are sent there.
 - **AI agents (MCP)** — register the command `tc-presenter mcp` in an MCP client to offer the same tools as the app, for the CLI's presentations. Unlike the app, the CLI does not ask before changes; that is up to the client. While `present` runs, an agent can add messages and images, go on and back, read where the talk is with `status`, and `wait` until the last item has been said.
 - **Other programs** — the server of `present` stays on this machine and offers, besides its page with its sound, `/subtitles` (the line being said, on a transparent page), `/state` (where the talk is, as JSON, with only what was shown) and `/feed` (Server-Sent Events: `state`, `line` with the text, its sound and its `lineId`, `line-end`, `done` when an item has been said, `ended`). Any recorder or overlay can use them; TC Streaming is one of them. These and what is passed to TC Streaming follow [Stage Link v1](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/stage-link-v1.md) (`tc-stage-link/1`).
-- **TC Streaming** — its page is a source like any other, with picture and sound. `--subtitles` also passes every spoken line to TC Streaming, and `--avatar` lets its avatar speak instead of the page. The avatar plays the sound made with `--speak` whether its own voice (`tc-streaming avatar set --voice`) is on or not, and the next line waits until the avatar has said this one. While a subtitle overlay is open, the avatar leaves the lines passed with `--subtitles` out of the caption under itself, so a line is not shown twice. This records a presentation without a screen:
+- **TC Streaming** — its page is a source like any other, with picture and sound. `--subtitles` also passes every spoken line to TC Streaming, and `--avatar` lets its avatar speak instead of the page. The avatar plays the sound made with `--speak` whether its own voice (`tc-streaming avatar set --voice`) is on or not, and the next line waits until the avatar has said this one. While a subtitle overlay is open, the avatar's caption (`tc-streaming avatar set --captions`) leaves out lines with the same line ID as a subtitle, so a line is not shown twice; without the overlay, the caption shows them. This records a presentation without a screen:
 
 ```bash
 tc-streaming start
@@ -78,7 +78,22 @@ tc-streaming output stop record
 
 `share`, `receive`, `vault sync`, `evaluate --vision` and all exports but JSON and HTML run an installed Chrome, Edge or Chromium in the background. Set `TC_PRESENTER_BROWSER` to the path of another one, or install one with `npx playwright-core install chromium`.
 
-`npm run test:e2e` checks the built app and the CLI together over P2P, and with MISTL (`MISTL_BIN`) and TC Streaming (`TC_STREAMING_CLI`) where they are available. It stays on this machine. TC Streaming keeps Chromium's sandbox, so where it is not available (`tc-streaming doctor` tells) the recording tests are skipped, unless it is made available, for example with a setuid sandbox in `CHROME_DEVEL_SANDBOX` (TC Streaming's `docs/cli.md`); the MISTL test needs a `mistl` that can write to the temporary directory of this user.
+### Chromium's sandbox
+
+What others share (slides, images and videos) is shown in that browser, so it keeps its sandbox. On Linux the sandbox uses unprivileged user namespaces. Ubuntu 23.10 and later allow them only for programs with an AppArmor profile, so the Chromium that Playwright installs cannot start, and the command says so. Any of these keeps the sandbox, as for TC Streaming (its `docs/cli.md`, "Chromium のサンドボックス"):
+
+1. Add an AppArmor profile with `userns` for that Chromium (`~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome`).
+2. Use a browser that comes with a profile, such as the Google Chrome package (found by itself, or set in `TC_PRESENTER_BROWSER`).
+3. Use Chromium's setuid sandbox: put `chrome_sandbox` somewhere owned by root with mode 4755 and pass it in `CHROME_DEVEL_SANDBOX`.
+
+   ```bash
+   sudo install -o root -g root -m 4755 <chromium folder>/chrome_sandbox /usr/local/sbin/chrome-devel-sandbox
+   CHROME_DEVEL_SANDBOX=/usr/local/sbin/chrome-devel-sandbox tc-presenter share <talk>
+   ```
+
+If none of these is possible, `TC_PRESENTER_NO_SANDBOX=1` starts the browser without its sandbox and says so; only use it with presentations and peers you trust.
+
+`npm test` runs the CLI with the sandbox where this machine allows it, and otherwise without it (it prints a line about that). `npm run test:e2e` checks the built app and the CLI together over P2P, and with MISTL (`MISTL_BIN`) and TC Streaming (`TC_STREAMING_CLI`) where they are available. It stays on this machine. TC Streaming keeps Chromium's sandbox too, so where it is not available (`tc-streaming doctor` tells) the recording tests are skipped; `CHROME_DEVEL_SANDBOX` as above makes both work. The MISTL test needs a `mistl` that runs as this user and can write to its temporary directory (not a wrapper that runs it as someone else), for example one built from the MISTL repository.
 
 ## AI settings
 
