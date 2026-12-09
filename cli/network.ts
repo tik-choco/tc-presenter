@@ -182,6 +182,9 @@ async function syncVault(store: Store, watch: boolean, seconds: number): Promise
     }
     const load = (edited: boolean) => page.evaluate(async ({ state, edited }) => (await window.engine.network()).load(state, edited), { state: store.readState(), edited })
 
+    // The node id is not among these keys, so every run meets mistl with a new one. Keep it so:
+    // with mistlib 0.8.0-beta.6 (mistl 0.4.0-beta.1), a node that comes back with the same id is
+    // not heard again, and the second sync of a fixed id fails with "Escrow request timed out".
     await page.evaluate((entries) => { for (const [key, value] of entries) if (value !== undefined) localStorage.setItem(key, value) }, keys.map((key) => [key, store.settings.get(key)] as [string, string | undefined]))
     await load(false)
     await page.evaluate(async () => (await window.engine.network()).startVault())

@@ -62,7 +62,7 @@ CLI 的演示保存在用户数据目录中（Linux 为 `~/.local/share/tc-prese
 - **共享**：`share` 输出可在应用中打开的观众链接，并持续共享直到按下 Ctrl+C；`present --share` 可同时演示和共享。`receive` 显示他人共享的演示，或以上述格式保存。
 - **MistVault**：将 CLI 的演示与应用同步。用 `vault import -` 读入应用设置中的代码（若从 CLI 开始，则使用 `vault enable` 和 `vault code`），然后运行 `vault sync` 或 `vault sync --watch`。你的 mistl 节点需要在线。
 - **AI**：`generate "标题" source.md` 生成聊天式演示，加 `--slides` 则生成幻灯片；`evaluate` 为幻灯片评分（`--judge`、`--vision`）。默认使用 mistl 的 API（`mistl ai serve start`），也可用 `--ai-url` 或 `TC_PRESENTER_AI_URL` 指定兼容 OpenAI 的 API，并设置 `TC_PRESENTER_AI_MODEL` 和 `TC_PRESENTER_AI_KEY`。与 TC Streaming 相同，CLI 通过 `mistl ai status` 查询 mistl 的 API 地址（`ai.api_listen`），查不到时使用 `127.0.0.1:6478`；可用 `TC_PRESENTER_MISTL` 指定其他 `mistl`。`--ai-room <房间>` 通过该 API 使用 mistl AI 房间中的模型（例如 `present --speak --speech-model tts-auto --ai-room <房间>`）；该房间须已在 mistl 中登记为使用方（consume）（`mistl ai external apply` 或其仪表板）。朗读的声音暂时失败时（无法连接、429、502、503 或 504），与 TC Streaming 相同，会在 1 秒后重试一次，仍然失败的句子以及 45 秒内未取得声音的句子将不带声音显示；若第一个要讲的项目失败，`present` 会在开始前结束，以便在观众到来前发现声音无法使用。素材、幻灯片和朗读的文字会发送到该 API。
-- **AI 智能体（MCP）**：在 MCP 客户端中注册命令 `tc-presenter mcp`，即可对 CLI 的演示使用与应用相同的工具。与应用不同，CLI 不会在更改前请求批准，是否批准由客户端决定。要限制它能做的事，可加上 `--access read`（只有 `list`、`get`、`status`、`wait`）或 `--access write`（还可用 `create`、`add`、`add_media`、`next`、`back`，但不能用 `edit` 和 `delete`）；默认的 `all` 允许所有工具。`present` 运行期间，智能体可以添加消息和图片、前进或后退，用 `status` 读取当前状态，用 `wait` 等待最后展示的内容朗读完成。
+- **AI 智能体（MCP）**：在 MCP 客户端中注册命令 `tc-presenter mcp`，即可对 CLI 的演示使用与应用相同的工具。与应用不同，CLI 不会在更改前请求批准，是否批准由客户端决定。默认的 `--access write` 除 `list`、`get`、`status`、`wait` 外，还可用 `create`、`add`、`add_media`、`next`、`back`，但不能用 `edit` 和 `delete`。只允许读取时加上 `--access read`（只有 `list`、`get`、`status`、`wait`）；允许所有工具时加上 `--access all`。以前默认是 `all`，如需让客户端编辑或删除，请加上 `--access all`。`present` 运行期间，智能体可以添加消息和图片、前进或后退，用 `status` 读取当前状态，用 `wait` 等待最后展示的内容朗读完成。
 - **其他程序**：`present` 的服务器只在本机提供：带声音的页面，以及 `/subtitles`（在透明页面上显示正在朗读的句子）、`/state`（仅含已展示内容的当前状态 JSON）、`/feed`（Server-Sent Events：`state`、带文本、声音和 `lineId` 的 `line`、`line-end`、朗读完成的 `done`、`ended`）。任何录制或叠加工具都可以使用，TC Streaming 只是其中之一。这些内容以及传给 TC Streaming 的内容遵循 [Stage Link v1](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/stage-link-v1.md)（`tc-stage-link/1`）。
 - **TC Streaming**：演示页面可作为带画面和声音的输入源。`--subtitles` 会把朗读的每句话作为字幕传给 TC Streaming，`--avatar` 则由虚拟形象代替页面说话。无论虚拟形象自己的朗读（`tc-streaming avatar set --voice`）是否开启，它都会播放由 `--speak` 生成的声音，下一句会等到虚拟形象说完这一句。字幕组件打开时，虚拟形象的气泡（`tc-streaming avatar set --captions`）不会显示与字幕行 ID 相同的句子，因此同一句不会出现在两处；没有字幕组件时，句子会显示在气泡中。以下示例可在没有屏幕的环境中录制演示：
 
@@ -82,7 +82,21 @@ tc-streaming output stop record
 
 他人共享的幻灯片、图片和视频会在该浏览器中显示，因此不会关闭它的沙箱。在 Linux 上，沙箱使用非特权用户命名空间。Ubuntu 23.10 及以后只允许带有 AppArmor 配置文件的程序使用它，因此 Playwright 安装的 Chromium 无法启动，命令会说明这一点。与 TC Streaming（其 `docs/cli.md` 的“Chromium のサンドボックス”）相同，以下任一方法都能在保留沙箱的情况下使用：
 
-1. 为该 Chromium（`~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome`）添加允许 `userns` 的 AppArmor 配置文件。
+1. 以 root 身份为该 Chromium 添加一次允许 `userns` 的 AppArmor 配置文件。路径中的版本部分写作 `*`，因此 Playwright 更新 Chromium 后仍然适用：
+
+   ```bash
+   sudo tee /etc/apparmor.d/tc-presenter-chromium <<'PROFILE'
+   abi <abi/4.0>,
+   include <tunables/global>
+   profile tc-presenter-chromium @{HOME}/.cache/ms-playwright/chromium-*/chrome-linux*/chrome flags=(unconfined) {
+     userns,
+   }
+   PROFILE
+   sudo apparmor_parser -r /etc/apparmor.d/tc-presenter-chromium
+   ```
+
+   同一个 Chromium 只需要一个配置文件：如果已经为 TC Streaming（`tc-streaming-chromium`）或 tc-books（`tc-books-chromium`）在同一路径添加过，可以跳过这一步。
+
 2. 使用自带配置文件的浏览器，例如 Google Chrome 的软件包（会自动找到，也可用 `TC_PRESENTER_BROWSER` 指定）。
 3. 使用 Chromium 的 setuid 沙箱：把 `chrome_sandbox` 以 root 所有、权限 4755 放置，并用 `CHROME_DEVEL_SANDBOX` 传入其路径。
 
@@ -93,7 +107,7 @@ tc-streaming output stop record
 
 以上都无法做到时，可用 `TC_PRESENTER_NO_SANDBOX=1` 在没有沙箱的情况下启动浏览器（启动时会提示）。请只用于可信的演示和对方。
 
-`npm test` 在本机可以使用沙箱时带沙箱检查 CLI，否则不带沙箱检查（并输出一行说明）。`npm run test:e2e` 通过 P2P 连接构建后的应用与 CLI 进行检查；如有 MISTL（`MISTL_BIN`）和 TC Streaming（`TC_STREAMING_CLI`），也会检查与它们的协作。通信只在本机进行。TC Streaming 同样不会关闭 Chromium 的沙箱，因此在无法使用沙箱的环境中（可用 `tc-streaming doctor` 确认）会跳过录制测试；按上文指定 `CHROME_DEVEL_SANDBOX` 后两者都能使用。MISTL 的测试需要以当前用户身份运行、并能写入其临时目录的 `mistl`（以其他用户身份运行的包装脚本不可用），例如从 MISTL 仓库构建的版本。
+`npm test` 在本机可以使用沙箱时带沙箱检查 CLI，否则不带沙箱检查（并输出一行说明）。`npm run test:e2e` 通过 P2P 连接构建后的应用与 CLI 进行检查；如有 MISTL（`MISTL_BIN`）和 TC Streaming（`TC_STREAMING_CLI`），也会检查与它们的协作。通信只在本机进行。TC Streaming 同样不会关闭 Chromium 的沙箱，因此在无法使用沙箱的环境中（可用 `tc-streaming doctor` 确认）会跳过录制测试；按上文指定 `CHROME_DEVEL_SANDBOX` 后两者都能使用。MISTL 的测试需要能只使用测试用中继的 `mistl`（具有 `network.signaling_relays`，比 0.4.0-beta.1 新），较旧的版本会跳过该测试；它还需要以当前用户身份运行、并能写入其临时目录的 `mistl`（以其他用户身份运行的包装脚本不可用），例如从 MISTL 仓库构建的版本。
 
 ## AI 设置
 

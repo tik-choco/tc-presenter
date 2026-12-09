@@ -62,7 +62,7 @@ CLI の発表は、ユーザーのデータ用ディレクトリ（Linux では 
 - **共有**：`share` はアプリで開ける聴衆用リンクを表示し、Ctrl+C を押すまで共有します。`present --share` なら発表と同時に共有できます。`receive` は、共有された発表を表示するか、上記の形式で保存します。
 - **MistVault**：CLI の発表をアプリと同期します。アプリの設定にあるコードを `vault import -` で読み込み（CLI から始める場合は `vault enable` と `vault code`）、`vault sync` または `vault sync --watch` を実行します。自分の mistl ノードがオンラインである必要があります。
 - **AI**：`generate "タイトル" source.md` はチャット形式の発表を、`--slides` を付けるとスライドを作ります。`evaluate` はスライドを採点します（`--judge`、`--vision`）。接続先は mistl の API（`mistl ai serve start`）か、`--ai-url` または `TC_PRESENTER_AI_URL` に指定した OpenAI 互換の API で、`TC_PRESENTER_AI_MODEL` と `TC_PRESENTER_AI_KEY` も使えます。mistl の API の場所（`ai.api_listen`）は、TC Streaming と同じく `mistl ai status` で調べ、分からなければ `127.0.0.1:6478` を使います。別の `mistl` は `TC_PRESENTER_MISTL` で指定します。`--ai-room <ルーム>` を付けると、その API を通して mistl の AI ルームのモデルを使います（例：`present --speak --speech-model tts-auto --ai-room <ルーム>`）。ルームは、mistl が使う側（consume）として登録したものに限ります（`mistl ai external apply` かダッシュボード）。読み上げの音声が一時的に失敗したとき（接続できない、429・502・503・504）は、TC Streaming と同じく 1 秒後に 1 回だけやり直し、それでも失敗した文と、45 秒以内に音声が届かなかった文は音声なしで表示します。ただし最初に話す項目で失敗したときは、見る人が来る前に分かるよう、`present` を始めずに終わります。資料、スライド、読み上げる文章は、その接続先に送られます。
-- **AI エージェント（MCP）**：MCP クライアントに `tc-presenter mcp` コマンドを登録すると、CLI の発表に対して、アプリと同じツールを使えます。アプリと違い、CLI は変更前に承認を求めません。承認の有無はクライアントの設定によります。できることを限るには `--access read`（`list`、`get`、`status`、`wait` だけ）か `--access write`（`create`、`add`、`add_media`、`next`、`back` も使えるが、`edit` と `delete` は使えない）を付けます。既定の `all` ではすべてのツールを使えます。`present` の実行中は、エージェントがメッセージや画像を追加し、進めたり戻したりでき、`status` で現在の状態を、`wait` で最後に見せたものの読み上げ完了を知ることができます。
+- **AI エージェント（MCP）**：MCP クライアントに `tc-presenter mcp` コマンドを登録すると、CLI の発表に対して、アプリと同じツールを使えます。アプリと違い、CLI は変更前に承認を求めません。承認の有無はクライアントの設定によります。既定の `--access write` では、`list`、`get`、`status`、`wait` に加えて `create`、`add`、`add_media`、`next`、`back` を使えますが、`edit` と `delete` は使えません。読み取りだけにするには `--access read`（`list`、`get`、`status`、`wait` だけ）を付けます。すべてのツールを使うには `--access all` を付けます。以前は `all` が既定だったので、クライアントに編集や削除をさせる場合は `--access all` を加えてください。`present` の実行中は、エージェントがメッセージや画像を追加し、進めたり戻したりでき、`status` で現在の状態を、`wait` で最後に見せたものの読み上げ完了を知ることができます。
 - **ほかのプログラム**：`present` のサーバーはこの端末の中だけで、音声付きのページのほかに、`/subtitles`（読み上げ中の文を透明な背景に表示）、`/state`（見せたものだけを含む現在の状態の JSON）、`/feed`（Server-Sent Events。`state`、文と音声と `lineId` を含む `line`、`line-end`、読み上げ完了の `done`、`ended`）を提供します。録画やオーバーレイのどのツールからも使え、TC Streaming はその 1 つです。これらと TC Streaming へ渡す内容は [Stage Link v1](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/stage-link-v1.md)（`tc-stage-link/1`）に従います。
 - **TC Streaming**：発表のページを、映像と音声を持つ入力として取り込めます。`--subtitles` は読み上げる文を字幕として渡し、`--avatar` はページの代わりにアバターに話させます。`--speak` で作った音声は、アバターの読み上げ（`tc-streaming avatar set --voice`）のオン・オフにかかわらずアバターが鳴らし、次の文はアバターが話し終えるまで待ちます。字幕の部品を開いている間、アバターの吹き出し（`tc-streaming avatar set --captions`）は字幕と同じ行 ID の文を出さないため、同じ文が 2 か所に出ることはありません。字幕の部品がなければ吹き出しに出ます。次の例は、画面のない環境で発表を録画します。
 
@@ -82,7 +82,21 @@ tc-streaming output stop record
 
 ほかの人が共有したスライド、画像、動画はこのブラウザーで表示するため、サンドボックスは外しません。Linux ではサンドボックスに非特権ユーザー名前空間を使います。Ubuntu 23.10 以降は AppArmor のプロファイルがあるプログラムにだけそれを許すため、Playwright が入れた Chromium は起動できず、コマンドがその旨を表示します。TC Streaming（その `docs/cli.md` の「Chromium のサンドボックス」）と同じく、次のどれかでサンドボックスを保ったまま使えます。
 
-1. その Chromium（`~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome`）に `userns` を許す AppArmor プロファイルを足す。
+1. その Chromium に `userns` を許す AppArmor プロファイルを、root で一度だけ足す。場所の版の部分を `*` にしているので、Playwright が Chromium を更新しても使えます。
+
+   ```bash
+   sudo tee /etc/apparmor.d/tc-presenter-chromium <<'PROFILE'
+   abi <abi/4.0>,
+   include <tunables/global>
+   profile tc-presenter-chromium @{HOME}/.cache/ms-playwright/chromium-*/chrome-linux*/chrome flags=(unconfined) {
+     userns,
+   }
+   PROFILE
+   sudo apparmor_parser -r /etc/apparmor.d/tc-presenter-chromium
+   ```
+
+   同じ Chromium にはプロファイルが一つあれば足ります。TC Streaming（`tc-streaming-chromium`）や tc-books（`tc-books-chromium`）で同じ場所に足してあれば、この手順は要りません。
+
 2. Google Chrome のパッケージなど、プロファイルが入るブラウザーを使う（自動で見つかります。`TC_PRESENTER_BROWSER` でも指定できます）。
 3. Chromium の setuid サンドボックスを使う。`chrome_sandbox` を root 所有・モード 4755 で置き、その場所を `CHROME_DEVEL_SANDBOX` で渡します。
 
@@ -93,7 +107,7 @@ tc-streaming output stop record
 
 どれもできないときは `TC_PRESENTER_NO_SANDBOX=1` でサンドボックスなしで起動できます（起動時にその旨を表示します）。信頼できる発表と相手にだけ使ってください。
 
-`npm test` は、この端末でサンドボックスを使えれば使って CLI を確かめ、使えなければ外して確かめます（その旨を 1 行表示します）。`npm run test:e2e` は、ビルドしたアプリと CLI を P2P でつないで確かめます。MISTL（`MISTL_BIN`）と TC Streaming（`TC_STREAMING_CLI`）があれば、それらとの連携も確かめます。通信はこの端末の中だけで行います。TC Streaming も Chromium のサンドボックスを外さないため、サンドボックスを使えない環境（`tc-streaming doctor` で分かります）では録画のテストを飛ばします。上の `CHROME_DEVEL_SANDBOX` を指定すれば両方で使えます。MISTL のテストには、このユーザーとして動き、その一時ディレクトリに書き込める `mistl` が必要です（別のユーザーとして動かすラッパーは使えません）。MISTL のリポジトリでビルドしたものなどを指定します。
+`npm test` は、この端末でサンドボックスを使えれば使って CLI を確かめ、使えなければ外して確かめます（その旨を 1 行表示します）。`npm run test:e2e` は、ビルドしたアプリと CLI を P2P でつないで確かめます。MISTL（`MISTL_BIN`）と TC Streaming（`TC_STREAMING_CLI`）があれば、それらとの連携も確かめます。通信はこの端末の中だけで行います。TC Streaming も Chromium のサンドボックスを外さないため、サンドボックスを使えない環境（`tc-streaming doctor` で分かります）では録画のテストを飛ばします。上の `CHROME_DEVEL_SANDBOX` を指定すれば両方で使えます。MISTL のテストには、テスト用の中継だけを使える（`network.signaling_relays` がある、0.4.0-beta.1 より新しい）`mistl` が要り、古いものでは飛ばします。また、このユーザーとして動き、その一時ディレクトリに書き込める `mistl` が必要です（別のユーザーとして動かすラッパーは使えません）。MISTL のリポジトリでビルドしたものなどを指定します。
 
 ## AI 設定
 

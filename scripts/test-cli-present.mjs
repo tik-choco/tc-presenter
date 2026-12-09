@@ -328,6 +328,9 @@ test('an MCP client reads and edits the presentations', () => {
   assert.equal(answers.size, 6)
   assert.equal(answers.get(1).result.protocolVersion, '2025-06-18')
   assert.ok(answers.get(2).result.tools.every(({ name, inputSchema }) => name && inputSchema.type === 'object'))
+  // Without --access, the client may add but not edit or delete (write).
+  const listed = answers.get(2).result.tools.map(({ name }) => name)
+  assert.ok(listed.includes('create') && !listed.includes('edit') && !listed.includes('delete'), listed.join())
   assert.equal(answers.get(3).result.isError, undefined, stdout)
   assert.match(answers.get(4).result.content[0].text, /First\./)
   assert.equal(answers.get(5).result.isError, true)

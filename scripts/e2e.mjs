@@ -165,18 +165,24 @@ test('slides: the app takes over an older deck, presents and shares it, and the 
 const mistl = process.env.MISTL_BIN
 const execute = promisify(execFile)
 
-test('both formats are synced between the CLI and the app through MISTL', { skip: !mistl && 'set MISTL_BIN', timeout: 300_000 }, async () => {
+test('both formats are synced between the CLI and the app through MISTL', { skip: !mistl && 'set MISTL_BIN', timeout: 300_000 }, async (t) => {
   const node = (...args) => execute(mistl, ['--instance', 'tc-presenter-e2e', '--state-dir', at('mistl'), ...args], { timeout: 60_000 })
   fs.mkdirSync(at('mistl'))
+  cleanup.push(() => node('daemon', 'stop').catch(() => {}))
+  // Only the relay of this test, so that nothing leaves this machine. mistl 0.4.0-beta.1 and
+  // earlier can only use the public relays, and are not tested here.
+  const local = await node('config', 'set', 'network.signaling_relays', JSON.stringify([relay.url])).then(() => true, (error) => {
+    if (/unknown config field/.test(error.stderr ?? error.message)) return false
+    throw error
+  })
+  if (!local) return t.skip('this mistl cannot keep to the relay of the test (network.signaling_relays is newer than it)')
   const { room } = await cli('vault', ['vault', 'enable'])
-  await node('config', 'set', 'network.signaling_relays', JSON.stringify([relay.url]))
   // Only this machine: no STUN. mistl 0.4.0-beta.2 and later replaced use_default_stun with ice_servers.
   await node('config', 'set', 'network.ice_servers', '[]').catch((error) => {
     if (!/unknown config field/.test(error.stderr ?? error.message)) throw error
     return node('config', 'set', 'network.use_default_stun', 'false')
   })
   await node('escrow', 'rooms', 'add', room)
-  cleanup.push(() => node('daemon', 'stop'))
   // Also starts it.
   await node('network', 'on')
 

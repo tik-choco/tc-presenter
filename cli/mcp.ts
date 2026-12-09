@@ -14,8 +14,8 @@ export const MCP_HELP = `AI agents
   mcp [--access <read | write | all>]   Serve the presentations to an MCP client over standard input and output:
                                         write them, show them step by step (next, back), and follow
                                         a running present (status, wait). --access limits the client to
-                                        reading (read), also creating, adding and stepping (write),
-                                        or also editing and deleting (all, the default)`
+                                        reading (read), also creating, adding and stepping (write, the
+                                        default), or also editing and deleting (all)`
 
 const ACCESS = ['read', 'write', 'all'] as const
 type Access = typeof ACCESS[number]
@@ -28,7 +28,8 @@ function needs({ readOnlyHint, destructiveHint }: { readOnlyHint?: boolean; dest
 const allows = (access: Access, need: Access) => ACCESS.indexOf(need) <= ACCESS.indexOf(access)
 
 function accessOf(value: unknown): Access {
-  if (value === undefined) return 'all'
+  // Editing and deleting what is there is never allowed without asking for it, as in tc-books.
+  if (value === undefined) return 'write'
   if (!ACCESS.includes(value as Access)) throw new Error('--access must be read, write or all')
   return value as Access
 }
@@ -55,7 +56,7 @@ function toolsOf(store: Store) {
   return new Map(tools.map((tool) => [tool.name, { ...tool, need: needs(tool.definition.annotations ?? {}), validate: ajv.compile(tool.definition.inputSchema) }]))
 }
 
-export async function serveMcp(store: Store, input: NodeJS.ReadableStream, send: (message: object) => void, access: Access = 'all'): Promise<void> {
+export async function serveMcp(store: Store, input: NodeJS.ReadableStream, send: (message: object) => void, access: Access = 'write'): Promise<void> {
   const tools = toolsOf(store)
   const running = new Map<unknown, AbortController>()
 
