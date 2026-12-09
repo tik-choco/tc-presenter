@@ -153,6 +153,15 @@ export function publishItem(talk: Talk, id: string): Talk {
   return talk.phase.status === 'draft' ? setStatus(next, 'live') : next
 }
 
+/** Takes the newest item back to the front of the queue. A sent id stays sent everywhere, so it returns under a new one. */
+export function withdrawLast(talk: Talk): Talk {
+  const last = publishedItems(talk).at(-1)
+  if (!last) return talk
+  const item = { ...last, id: crypto.randomUUID(), publishedAt: null, updatedAt: nextTime(last.updatedAt) }
+  const next = removeItem(talk, last.id)
+  return arrange({ ...next, items: [...next.items, item] }, [item.id], preparedItems(talk)[0]?.id ?? null)
+}
+
 export function editItem(talk: Talk, id: string, text: string): Talk {
   return { ...talk, items: talk.items.map((item) => (item.id === id ? { ...item, text, updatedAt: nextTime(item.updatedAt) } : item)) }
 }

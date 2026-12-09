@@ -6,7 +6,8 @@ import { Composer, hasFiles, readFile } from './Composer'
 import { IMAGE_TYPES, MAX_NAME, MAX_TITLE, addItems, linkHash, preparedItems, publishItem, removeItem, restoreItem, setMeta, setStatus, toPublic } from './model'
 import type { Talk, TalkItem } from './model'
 import { PresenterTool } from './PresenterTool'
-import { sendNext, useSendKeys } from './sendKeys'
+import { sendNext, takeBack, useSendKeys } from './sendKeys'
+import type { Steps } from './sendKeys'
 import { audienceUrl, shareStatus, startSharing, stopSharing, subscribeShareStatus } from './share'
 import { getAsset, updateTalk } from './store'
 import type { AssetData, Share } from './store'
@@ -34,7 +35,7 @@ export function TalkScreen({ talk, share, onBack, offerUndo, onError }: TalkScre
       return false
     }
   }
-  const next = () => { sendNext(talk.id).catch(onError) }
+  const steps: Steps = { onNext: () => { sendNext(talk.id).catch(onError) }, onPrevious: () => { takeBack(talk.id).catch(onError) } }
   const send = (id: string) => void change((current) => publishItem(current, id))
   const openWindow = () => { if (!window.open(audienceUrl(localViewHash(talk.id)), VIEW_WINDOW, 'popup,width=1280,height=720')) onError(new Error(t('present.stagePopupBlocked'))) }
   async function remove(item: TalkItem) {
@@ -57,8 +58,8 @@ export function TalkScreen({ talk, share, onBack, offerUndo, onError }: TalkScre
 
   const composer = (live: boolean) => !ended && <Composer live={live} onAdd={(items, files, publish) => change((current) => addItems(current, items, { publish }), files)} onError={onError} />
 
-  if (mode === 'stage') return <Stage talk={talk} remaining={prepared.length} onNext={next} onExit={() => setMode('edit')} />
-  if (mode === 'tool') return <PresenterTool talk={talk} onNext={next} onSend={send} onOpenWindow={openWindow} onExit={() => setMode('edit')}>{composer(true)}</PresenterTool>
+  if (mode === 'stage') return <Stage talk={talk} remaining={prepared.length} steps={steps} onExit={() => setMode('edit')} />
+  if (mode === 'tool') return <PresenterTool talk={talk} steps={steps} onSend={send} onOpenWindow={openWindow} onExit={() => setMode('edit')}>{composer(true)}</PresenterTool>
 
   return (
     <div class="cp-talk">
@@ -169,12 +170,12 @@ function ProfilePanel({ talk, change, onError }: { talk: Talk; change: (edit: (t
 }
 
 /** Projector view on a single screen: the timeline, and keys to send what was prepared. */
-function Stage({ talk, remaining, onNext, onExit }: { talk: Talk; remaining: number; onNext: () => void; onExit: () => void }) {
+function Stage({ talk, remaining, steps, onExit }: { talk: Talk; remaining: number; steps: Steps; onExit: () => void }) {
   const root = useRef<HTMLDivElement>(null)
   const view = useMemo(() => toPublic(talk), [talk])
   const exit = useRef(onExit)
   exit.current = onExit
-  useSendKeys(onNext, onExit)
+  useSendKeys(talk.phase.status === 'ended' ? null : steps, onExit)
 
   useEffect(() => {
     const element = root.current!
@@ -194,7 +195,12 @@ function Stage({ talk, remaining, onNext, onExit }: { talk: Talk; remaining: num
     <div class="cp-stage" ref={root} tabIndex={-1}>
       <Timeline talk={view} empty={talk.meta.title} />
       <div class="cp-stage__bar">
-        {talk.phase.status !== 'ended' && <button type="button" class="cp-button" disabled={remaining === 0} onClick={onNext}>{t('chat.sendNextCount', { count: remaining })}</button>}
+        {talk.phase.status !== 'ended' && (
+          <>
+            <button type="button" class="cp-button" disabled={view.items.length === 0} onClick={steps.onPrevious}>{t('chat.takeBack')}</button>
+            <button type="button" class="cp-button" disabled={remaining === 0} onClick={steps.onNext}>{t('chat.sendNextCount', { count: remaining })}</button>
+          </>
+        )}
         <button type="button" class="cp-icon" aria-label={t('common.close')} title={t('common.close')} onClick={onExit}><X size={18} /></button>
       </div>
     </div>

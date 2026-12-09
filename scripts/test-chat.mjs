@@ -76,6 +76,20 @@ test('items are sent in prepared order and stay in sending order', () => {
   assert.deepEqual(m.publishedItems(m.mergeState(state(restored), state(talk)).talks[0]).map((item) => item.text), ['one', 'three', 'a', 'b', 'two'])
 })
 
+test('the last item can be taken back and sent again', () => {
+  const next = (talk) => m.publishItem(talk, m.preparedItems(talk)[0].id)
+  const texts = (talk) => [m.publishedItems(talk), m.preparedItems(talk)].map((items) => items.map((item) => item.text).join())
+  const sent = next(next(talkWith('one', 'two', 'three')))
+  const back = m.withdrawLast(sent)
+  assert.deepEqual(texts(back), ['one', 'two,three'])
+  assert.deepEqual(texts(converge(state(back), state(sent)).talks[0]), ['one', 'two,three'])
+  assert.deepEqual(texts(next(back)), ['one,two', 'three'])
+  const start = m.withdrawLast(back)
+  assert.deepEqual(texts(start), ['', 'one,two,three'])
+  assert.equal(m.withdrawLast(start), start)
+  assert.deepEqual(texts(m.withdrawLast(next(next(next(start))))), ['one,two', 'three'])
+})
+
 test('the size of a frame is kept, shared and can be reset', () => {
   const base = talkWith('one')
   const { id } = base.items[0]

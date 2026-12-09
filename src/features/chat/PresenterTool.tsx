@@ -1,20 +1,21 @@
-import { ExternalLink, Send, X } from 'lucide-preact'
+import { ExternalLink, Send, Undo2, X } from 'lucide-preact'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef } from 'preact/hooks'
 import { t } from '../../i18n'
 import { preparedItems, publishedItems, toPublic } from './model'
 import type { Talk } from './model'
 import { useSendKeys } from './sendKeys'
+import type { Steps } from './sendKeys'
 import { ItemContent, Timeline } from './Timeline'
 
-interface PresenterToolProps { talk: Talk; onNext: () => void; onSend: (id: string) => void; onOpenWindow: () => void; onExit: () => void; children: ComponentChildren }
+interface PresenterToolProps { talk: Talk; steps: Steps; onSend: (id: string) => void; onOpenWindow: () => void; onExit: () => void; children: ComponentChildren }
 
 /** The presenter's own screen: what the audience sees, what comes next, and a field for additions (`children`). */
-export function PresenterTool({ talk, onNext, onSend, onOpenWindow, onExit, children }: PresenterToolProps) {
+export function PresenterTool({ talk, steps, onSend, onOpenWindow, onExit, children }: PresenterToolProps) {
   const root = useRef<HTMLDivElement>(null)
   const view = useMemo(() => toPublic(talk), [talk])
   const [next, ...later] = preparedItems(talk)
-  useSendKeys(onNext, onExit)
+  useSendKeys(steps, onExit)
   useEffect(() => root.current!.focus(), [])
 
   return (
@@ -37,7 +38,8 @@ export function PresenterTool({ talk, onNext, onSend, onOpenWindow, onExit, chil
             <div class="cp-tool__next">
               {next ? <ItemContent key={next.id} kind={next.kind} text={next.text} asset={next.asset} /> : <p class="cp-hint">{t('chat.allSent')}</p>}
             </div>
-            <button type="button" class="cp-button cp-button--primary cp-next" disabled={!next} onClick={onNext}><Send size={18} aria-hidden="true" />{t('chat.sendNext')}</button>
+            <button type="button" class="cp-button cp-button--primary cp-next" disabled={!next} onClick={steps.onNext}><Send size={18} aria-hidden="true" />{t('chat.sendNext')}</button>
+            <button type="button" class="cp-button" disabled={view.items.length === 0} onClick={steps.onPrevious}><Undo2 size={16} aria-hidden="true" />{t('chat.takeBack')}</button>
             <p class="cp-hint">{t('chat.keysHint')}</p>
           </section>
           {later.length > 0 && (

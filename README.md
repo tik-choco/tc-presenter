@@ -28,7 +28,7 @@ The app works with no LLM configured: Sources/Editor/Present all render, and the
 
 ## Chat-style presentations
 
-The **Chat** tab presents a timeline instead of slides. Prepare Markdown messages (headings, tables, highlighted code, `$math$`), images and videos in advance, or write them while presenting; each one is appended below the last when you send it. The presenter's name and profile image can be shown or hidden separately. In full screen, Space, Enter, → or Page Down sends the next prepared item.
+The **Chat** tab presents a timeline instead of slides. Prepare Markdown messages (headings, tables, highlighted code, `$math$`), images and videos in advance, or write them while presenting; each one is appended below the last when you send it. The presenter's name and profile image can be shown or hidden separately. In full screen, →, Space, Enter or Page Down sends the next prepared item, and ← or Page Up takes the last one back to the front of the queue.
 
 - **Editing** — paste a Markdown script into the message field; while "One message per sentence" is on, it becomes one message per sentence or line, and headings, list items, tables, code, formulas and quotes stay whole. Click a message to edit it, drag to reorder, and drop images or videos where you want them. Drag the bottom-right corner of a message to resize its frame. Deletions can be undone right afterwards.
 - **Presenting** — "Start presenting" opens the audience window and turns the app into a presenter view with the next item, so you can reveal messages one by one. The keys above work in both windows.
