@@ -49,12 +49,17 @@ export async function setupSpeech(values: Values, pace: number): Promise<Speak> 
   }
 }
 
-export interface Line { itemId: string; index: number; lines: number; text: string; sound: Sound | null }
+export interface Line { itemId: string; index: number; lines: number; text: string; sound: Sound | null; lineId: string }
+
+/** The line ID of Stage Link v1 (protocol docs/data-contracts/docs/stage-link-v1.md): `^[A-Za-z0-9_-]{1,64}$`. */
+export const lineIdOf = (itemId: string, index: number) => `${itemId.slice(-36)}-${index}`.replace(/[^A-Za-z0-9_-]/g, '_')
 
 /** Gets every line as it is said. Errors are reported and do not stop the presentation. */
 export interface Outlet {
   /** Resolves true when it speaks the line itself, so that the page stays silent. */
   say?(line: Line): Promise<boolean | void> | boolean | void
+  /** Resolves when it has finished the line it speaks itself, or when `signal` aborts. */
+  finish?(line: Line, signal: AbortSignal): Promise<void> | void
   /** The line was said, or is no longer wanted. */
   said?(line: Line): void
   /** Everything of the item was said, and it was shown for as long as it takes. */
@@ -118,12 +123,14 @@ export function createNarrator({ store, speak, outlets, pace, play }: Options) {
         const sound = speak && await soundOf(text).catch((error) => { note(`A line is not read aloud: ${error.message}`); return null })
         if (speak && lines[index + 1]) soundOf(lines[index + 1]).catch(() => {})
         if (signal.aborted) break
-        const line: Line = { itemId: item.id, index, lines: lines.length, text, sound: sound ?? null }
+        const line: Line = { itemId: item.id, index, lines: lines.length, text, sound: sound ?? null, lineId: lineIdOf(item.id, index) }
         let elsewhere = false
         for (const outlet of outlets) if (await reported(() => outlet.say?.(line))) elsewhere = true
         if (signal.aborted) break
         if (sound && !elsewhere) play(sound)
         await sleep(sound ? sound.ms + 250 : estimateNarrationMs(text, pace), signal)
+        // Whoever plays the line knows when it has been said (an avatar may speak slower).
+        await Promise.all(outlets.map((outlet) => reported(() => outlet.finish?.(line, signal))))
         said(line)
       }
       if (!signal.aborted) {

@@ -36,10 +36,11 @@ export const PRESENT_HELP = `Presenting from this machine
       [--share] [--app-url <url>]       Also share it over the network, as the share command does
       [--subtitles] [--avatar] [--streaming-url <url>]
                                         Also pass what is said to TC Streaming (default: ${STREAMING_URL});
-                                        its avatar then speaks instead of the page, while its voice is on
+                                        its avatar then speaks instead of the page, and the next line waits for it
   The server of present is for programs on this machine, such as TC Streaming or OBS:
     /            the page, with its sound         /subtitles  what is said, on a transparent page
     /state       where it is, as JSON              /feed       events: state, line, line-end, done, ended
+  These and what is passed to TC Streaming follow Stage Link v1 (tc-stage-link/1) of tik-choco-lab/protocol.
   Agents follow and steer it with the MCP tools of "tc-presenter mcp" (status, next, back, wait).
   For example: tc-streaming source add web slides <url>`
 
@@ -145,8 +146,8 @@ export async function serveTalk(store: Store, talkId: string, { preview, port }:
     },
     /** Events of the narration for the feed. */
     outlet: {
-      say: ({ itemId, index, lines, text, sound }) => {
-        tell('line', { itemId, index, lines, text, sound: sound && `/sound/${offer(sound)}`, ms: sound?.ms ?? null })
+      say: ({ itemId, index, lines, text, sound, lineId }) => {
+        tell('line', { itemId, index, lines, text, sound: sound && `/sound/${offer(sound)}`, ms: sound?.ms ?? null, lineId })
       },
       said: ({ itemId, index }) => tell('line-end', { itemId, index }),
       done: (itemId) => tell('done', { itemId }),

@@ -181,30 +181,41 @@ test('the avatar of TC Streaming speaks what is sent from now on', async () => {
   fails(['present', talkId, '--now'], /--auto/)
 })
 
-test('the page keeps the sound when the avatar of TC Streaming has its voice off', async () => {
-  const ai = await listen((request, response) => response.writeHead(200, { 'Content-Type': 'audio/wav' }).end(wav()))
+test('the next line waits until the avatar of TC Streaming has said this one', { timeout: 60_000 }, async () => {
+  const asked = []
+  let said = null
+  let polls = 0
   const streaming = await listen((request, response) => {
-    if (request.method === 'GET' && request.url === '/state') response.end(JSON.stringify({ avatar: { tts: { enabled: false } } }))
-    else response.writeHead(200, { 'X-Avatar-Connected': 'true' }).end()
+    asked.push(`${request.method} ${request.url}`)
+    if (request.method === 'GET' && request.url === '/avatar/state') {
+      // Still speaking the line for a while after the presenter's own time for it.
+      const speaking = said !== null && (polls += 1) < 8
+      response.end(JSON.stringify({ connected: true, speaking, ...(said ? { lineId: said } : {}) }))
+    } else {
+      response.writeHead(request.method === 'POST' ? 204 : 200, { 'X-Avatar-Connected': 'true' }).end()
+    }
   })
-  const { run } = library('voice-off')
-  const { talkId } = run(['create', 'Talk', '-'], 'Before.\n\n**After.**\n\nLast.')
+  const { run } = library('stage-link')
+  const { talkId } = run(['create', 'Talk', '-'], 'Before.\n\n**After.**')
   run(['next', talkId])
-  const server = await serve('voice-off', ['present', talkId, '--speak', '--ai-url', ai.url, '--avatar', '--streaming-url', streaming.url])
-  // What the page gets: it plays a sound that is named here.
-  const page = await fetch(new URL('/events', server.url))
-  const reader = page.body.getReader()
-  run(['next', talkId])
-  await until(() => streaming.received.length, 'the message', 10_000)
-  const [[path, { text, audioBase64 }]] = streaming.received
-  assert.deepEqual([path, text, audioBase64], ['/avatar', 'After.', undefined], 'the avatar only moves its mouth')
+  const server = await serve('stage-link', ['present', talkId, '--pace', '100', '--subtitles', '--avatar', '--streaming-url', streaming.url])
+  const feed = await fetch(new URL('/feed', server.url))
+  const reader = feed.body.getReader()
   let events = ''
-  while (!/event: sound\ndata: \w/.test(events)) events += Buffer.from((await reader.read()).value).toString()
-  await reader.cancel()
   run(['next', talkId])
-  await until(() => streaming.received.length > 1, 'the next message', 10_000)
-  const { stderr } = await server.stop()
-  assert.equal(stderr.match(/voice off/g)?.length, 1, 'said once')
+  await until(() => streaming.received.some(([path]) => path === '/avatar'), 'the line', 10_000)
+  const [[, subtitle], [, say]] = streaming.received
+  said = say.lineId
+  assert.match(say.lineId, /^[A-Za-z0-9_-]{1,64}$/)
+  assert.equal(subtitle.id, say.lineId, 'the subtitle and the avatar share the line ID')
+  assert.equal(say.audioBase64, undefined)
+  while (!events.includes('event: line-end')) events += Buffer.from((await reader.read()).value).toString()
+  await reader.cancel()
+  assert.ok(polls >= 8, `line-end came after the avatar had said the line (${polls} looks)`)
+  const line = JSON.parse(/event: line\ndata: (.*)/.exec(events)[1])
+  assert.equal(line.lineId, say.lineId, 'the feed names the line as TC Streaming knows it')
+  await server.stop()
+  assert.ok(!asked.includes('GET /state'), 'nothing but Stage Link v1 is asked of TC Streaming')
 })
 
 test('an MCP client reads and edits the presentations', () => {

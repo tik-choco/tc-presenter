@@ -308,9 +308,9 @@ for (const format of ['chat', 'slides']) {
   })
 }
 
-// The avatar plays the sound only while its voice is on; otherwise the page does.
+// The avatar plays the sound that comes with a line whether its own voice is on or not (Stage Link v1).
 for (const [format, avatar] of [['chat', null], ['slides', null], ['slides', 'on'], ['chat', 'off']]) {
-  const heard = avatar === 'on' ? 'its avatar\'s voice' : avatar ? 'the sound of the page beside an avatar without voice' : 'the sound of the page'
+  const heard = avatar ? `the sound through its avatar, with its own voice ${avatar}` : 'the sound of the page'
   test(`${format}: TC Streaming records the picture and ${heard}`, { skip, timeout: 240_000 }, async (t) => {
     const dir = `stream-${format}-${avatar}`
     const { server, studio } = await startStudio(`${dir}-studio`)
@@ -340,7 +340,7 @@ for (const [format, avatar] of [['chat', null], ['slides', null], ['slides', 'on
     await studio('stop')
 
     assert.deepEqual(voice.spoken, LINES)
-    assert.equal(/voice off/.test(stderr), avatar === 'off', stderr)
+    assert.equal(stderr, '')
     assert.equal((await cli(dir, ['get', talkId])).status, 'ended')
     for (const frequency of [400, 800, 1200]) {
       const seconds = await toneSeconds(file, frequency)

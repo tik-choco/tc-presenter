@@ -1,13 +1,18 @@
 // Passes what is said to a running TC Streaming (its state server on this
 // machine), as subtitles and as lines of its avatar. One outlet of the
-// narration among others; everything specific to TC Streaming stays here.
-import { note } from './command'
+// narration among others. Only what Stage Link v1 (tc-stage-link/1, in
+// tik-choco-lab/protocol docs/data-contracts/docs/stage-link-v1.md) offers is
+// used: /health, /subtitle, /avatar and /avatar/state, nothing inside TC Streaming.
+import { estimateNarrationMs } from '../src/features/present/timing'
+import { sleep } from './narration'
 import type { Outlet } from './narration'
 
 export const STREAMING_URL = 'http://127.0.0.1:8787'
 /** Limits of TC Streaming: MAX_SUBTITLE_TEXT and MAX_AVATAR_AUDIO_BYTES. */
 const MAX_LINE = 2_000
 const MAX_AUDIO = 2 * 1024 * 1024
+/** The slowest the avatar moves its mouth without sound: about 95 ms a character. */
+const MIN_CPS = 10
 
 export interface Streaming { url: string; subtitles: boolean; avatar: boolean }
 
@@ -26,46 +31,50 @@ async function request(url: string, method: string, path: string, body?: object)
 
 export const checkStreaming = ({ url }: Streaming) => request(url, 'GET', '/health')
 
-const VOICE_OFF = 'The avatar of TC Streaming has its voice off, so the page plays the sound instead. Turn it on with "tc-streaming avatar set --voice on"'
+/** How long the avatar may take for a line beyond what it should take (Stage Link v1, C). */
+const SPARE_MS = 10_000
+const POLL_MS = 200
 
-/** TC Streaming drops the sound of a line while its avatar's voice is off, as it is at first. Unknown counts as on. */
-export async function avatarHasVoice({ url }: Streaming): Promise<boolean> {
+/** `GET /avatar/state` of Stage Link v1; null when it does not answer as it should. */
+async function avatarState(url: string): Promise<{ connected: boolean; speaking: boolean; lineId?: string } | null> {
   try {
-    const response = await fetch(new URL('/state', url), { signal: AbortSignal.timeout(5_000) })
-    const { avatar } = (response.ok ? await response.json() : null) ?? {}
-    return !avatar || typeof avatar !== 'object' || avatar.tts?.enabled === true
+    const response = await fetch(new URL('/avatar/state', url), { signal: AbortSignal.timeout(5_000) })
+    const state = response.ok ? await response.json() : null
+    return state && typeof state === 'object' && typeof state.connected === 'boolean' && typeof state.speaking === 'boolean' ? state : null
   } catch {
-    return true
+    return null
   }
 }
 
 /** The avatar speaks the line when it is there, so that nobody else has to. */
 export function streamingOutlet(streaming: Streaming): Outlet {
   const { url, subtitles, avatar } = streaming
-  let speaking = false
-  let warned = false
+  /** The line the avatar speaks, and until when it is waited for. */
+  let speaking: { lineId: string; until: number } | null = null
   return {
-    async say({ itemId, index, text: line, sound }) {
-      speaking = false
-      const id = `${itemId.slice(-36)}-${index}`
+    async say({ lineId, text: line, sound }) {
+      speaking = null
       const text = line.slice(0, MAX_LINE).replace(/[\uD800-\uDBFF]$/, '')
-      if (subtitles) await request(url, 'POST', '/subtitle', { id, text, source: 'core' })
-      let audio = sound?.bytes
-      if (!avatar || (audio && audio.length > MAX_AUDIO)) return false
-      // The avatar still moves its mouth while the page is heard.
-      if (audio && !await avatarHasVoice(streaming)) {
-        if (!warned) note(VOICE_OFF)
-        warned = true
-        audio = undefined
+      if (subtitles) await request(url, 'POST', '/subtitle', { id: lineId, text, source: 'core' })
+      const audio = sound && sound.bytes.length <= MAX_AUDIO ? sound.bytes : undefined
+      if (!avatar || (sound && !audio)) return false
+      const headers = await request(url, 'POST', '/avatar', { type: 'say', lineId, text, audio: 'host', ...(audio ? { audioBase64: Buffer.from(audio).toString('base64') } : {}) })
+      if (headers.get('X-Avatar-Connected') !== 'true') return false
+      speaking = { lineId, until: Date.now() + (sound?.ms ?? estimateNarrationMs(text, MIN_CPS)) + SPARE_MS }
+      return !!audio
+    },
+    /** Until the avatar has said the line, as long as it is there. */
+    async finish({ lineId }, signal) {
+      while (speaking?.lineId === lineId && !signal.aborted && Date.now() < speaking.until) {
+        const state = await avatarState(url)
+        if (!state || !state.connected || (state.lineId === lineId && !state.speaking)) break
+        await sleep(POLL_MS, signal)
       }
-      const headers = await request(url, 'POST', '/avatar', { type: 'say', lineId: id, text, audio: 'host', ...(audio ? { audioBase64: Buffer.from(audio).toString('base64') } : {}) })
-      speaking = headers.get('X-Avatar-Connected') === 'true'
-      return speaking && !!audio
     },
     /** The line is no longer wanted. */
     async hush() {
       if (!speaking) return
-      speaking = false
+      speaking = null
       await request(url, 'POST', '/avatar', { type: 'stop' })
     },
   }
