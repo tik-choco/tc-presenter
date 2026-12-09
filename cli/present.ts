@@ -194,7 +194,7 @@ function follow(store: Store, talkId: string, narrator: Narrator): () => void {
     running = new AbortController()
     const item = now.at(-1)
     if (item && !known.has(item.id)) void narrator.perform(item, running.signal)
-    else narrator.settle(item?.id)
+    else void narrator.settle(item?.id)
   })
   return () => { stop(); running.abort() }
 }

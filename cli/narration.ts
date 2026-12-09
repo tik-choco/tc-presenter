@@ -96,6 +96,51 @@ export function createNarrator({ store, speak, outlets, pace, play }: Options) {
   }
   const linesOf = (item: TalkItem) => splitMarkdown(spokenText(item)).map((line) => plainText(line).trim()).filter(Boolean)
 
+  /**
+   * One item after another. An item that is interrupted stops what it said before the next one
+   * begins, so that it neither cuts into the lines of the next one nor goes on under them.
+   */
+  let turn: Promise<void> = Promise.resolve()
+  function inTurn(work: () => Promise<void>): Promise<void> {
+    const run = turn.then(work)
+    turn = run.catch(() => {})
+    return run
+  }
+
+  async function perform(item: TalkItem, signal: AbortSignal): Promise<void> {
+    const start = Date.now()
+    const lines = linesOf(item)
+    const bytes = item.kind === 'video' ? store.getAsset(item.asset!.id) : undefined
+    const least = Math.max(MIN_DWELL_MS, bytes ? await durationOf(bytes) ?? 0 : 0)
+    // A sound that is still being made does not hold up a step back or forward.
+    const aborted = new Promise<null>((resolve) => {
+      if (signal.aborted) resolve(null)
+      else signal.addEventListener('abort', () => resolve(null), { once: true })
+    })
+    for (const [index, text] of lines.entries()) {
+      if (signal.aborted) break
+      const sound = speak && await Promise.race([soundOf(text).catch((error) => { note(`A line is not read aloud: ${error.message}`); return null }), aborted])
+      if (signal.aborted) break
+      if (speak && lines[index + 1]) soundOf(lines[index + 1]).catch(() => {})
+      const line: Line = { itemId: item.id, index, lines: lines.length, text, sound: sound ?? null, lineId: lineIdOf(item.id, index) }
+      let elsewhere = false
+      for (const outlet of outlets) if (await reported(() => outlet.say?.(line))) elsewhere = true
+      if (signal.aborted) break
+      if (sound && !elsewhere) play(sound)
+      await sleep(sound ? sound.ms + 250 : estimateNarrationMs(text, pace), signal)
+      // Whoever plays the line knows when it has been said (an avatar may speak slower).
+      await Promise.all(outlets.map((outlet) => reported(() => outlet.finish?.(line, signal))))
+      said(line)
+    }
+    if (!signal.aborted) {
+      await sleep(start + least - Date.now(), signal)
+      if (!signal.aborted) for (const outlet of outlets) void reported(() => outlet.done?.(item.id))
+      return
+    }
+    play(null)
+    for (const outlet of outlets) await reported(() => outlet.hush?.())
+  }
+
   return {
     /** Fetches the first sound, so that nothing is shown before it can be heard. */
     async prepare(item: TalkItem): Promise<void> {
@@ -109,37 +154,15 @@ export function createNarrator({ store, speak, outlets, pace, play }: Options) {
     },
 
     /** Nothing is said for an item that was shown before (after a step back, or when presenting begins). */
-    settle(itemId: string | undefined): void {
-      if (itemId) for (const outlet of outlets) void reported(() => outlet.done?.(itemId))
+    settle(itemId: string | undefined): Promise<void> {
+      return inTurn(async () => {
+        if (itemId) for (const outlet of outlets) void reported(() => outlet.done?.(itemId))
+      })
     },
 
     /** Takes as long as the item should be seen, or until `signal` aborts. */
-    async perform(item: TalkItem, signal: AbortSignal): Promise<void> {
-      const start = Date.now()
-      const lines = linesOf(item)
-      const bytes = item.kind === 'video' ? store.getAsset(item.asset!.id) : undefined
-      const least = Math.max(MIN_DWELL_MS, bytes ? await durationOf(bytes) ?? 0 : 0)
-      for (const [index, text] of lines.entries()) {
-        const sound = speak && await soundOf(text).catch((error) => { note(`A line is not read aloud: ${error.message}`); return null })
-        if (speak && lines[index + 1]) soundOf(lines[index + 1]).catch(() => {})
-        if (signal.aborted) break
-        const line: Line = { itemId: item.id, index, lines: lines.length, text, sound: sound ?? null, lineId: lineIdOf(item.id, index) }
-        let elsewhere = false
-        for (const outlet of outlets) if (await reported(() => outlet.say?.(line))) elsewhere = true
-        if (signal.aborted) break
-        if (sound && !elsewhere) play(sound)
-        await sleep(sound ? sound.ms + 250 : estimateNarrationMs(text, pace), signal)
-        // Whoever plays the line knows when it has been said (an avatar may speak slower).
-        await Promise.all(outlets.map((outlet) => reported(() => outlet.finish?.(line, signal))))
-        said(line)
-      }
-      if (!signal.aborted) {
-        await sleep(start + least - Date.now(), signal)
-        if (!signal.aborted) for (const outlet of outlets) void reported(() => outlet.done?.(item.id))
-        return
-      }
-      play(null)
-      for (const outlet of outlets) await reported(() => outlet.hush?.())
+    perform(item: TalkItem, signal: AbortSignal): Promise<void> {
+      return inTurn(() => perform(item, signal))
     },
   }
 }

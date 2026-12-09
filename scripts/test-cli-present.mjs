@@ -218,6 +218,53 @@ test('the next line waits until the avatar of TC Streaming has said this one', {
   assert.ok(!asked.includes('GET /state'), 'nothing but Stage Link v1 is asked of TC Streaming')
 })
 
+test('a step back stops the avatar at once, and what is said after it is not stopped', { timeout: 60_000 }, async () => {
+  // The second line of the second slide takes long to read aloud.
+  const ai = await listen(async (request, response) => {
+    if (/second/.test(received.at(-1)?.[1].input)) await new Promise((resolve) => setTimeout(resolve, 4_000))
+    response.writeHead(200, { 'Content-Type': 'audio/wav' }).end(wav())
+  })
+  const { received } = ai
+  // An avatar that takes its time with every line.
+  const streaming = await listen((request, response) => {
+    if (request.method === 'GET' && request.url === '/avatar/state') response.end(JSON.stringify({ connected: true, speaking: true }))
+    else response.writeHead(request.method === 'POST' ? 204 : 200, { 'X-Avatar-Connected': 'true' }).end()
+  })
+  const { run } = library('stop')
+  const { talkId } = run(['create', 'Talk', '-', '--slides'], '## One\n\n<!-- One. -->\n\n## Two\n\n<!-- Two first. Two second. -->')
+  const server = await serve('stop', ['present', talkId, '--speak', '--ai-url', ai.url, '--avatar', '--streaming-url', streaming.url])
+  const said = () => streaming.received.filter(([path]) => path === '/avatar').map(([, { type, text }]) => text ?? type)
+  run(['next', talkId])
+  await until(() => said().includes('One.'), 'the first slide', 10_000)
+  run(['next', talkId])
+  await until(() => said().includes('Two first.'), 'the second slide', 10_000)
+  run(['back', talkId])
+  await until(() => said().filter((text) => text === 'stop').length === 2, 'the stop', 2_000)
+  run(['next', talkId])
+  await until(() => said().filter((text) => text === 'Two first.').length === 2, 'the second slide again', 10_000)
+  // Until the slow line of the step back would have come.
+  await new Promise((resolve) => setTimeout(resolve, 5_000))
+  assert.deepEqual(said(), ['One.', 'stop', 'Two first.', 'stop', 'Two first.'])
+  await server.stop()
+})
+
+test('a step forward in the middle of a line stops it before the next one is said', { timeout: 60_000 }, async () => {
+  const streaming = await listen((request, response) => {
+    if (request.method === 'GET' && request.url === '/avatar/state') response.end(JSON.stringify({ connected: true, speaking: true }))
+    else response.writeHead(request.method === 'POST' ? 204 : 200, { 'X-Avatar-Connected': 'true' }).end()
+  })
+  const { run } = library('forward')
+  const { talkId } = run(['create', 'Talk', '-', '--slides'], '## One\n\n<!-- One. -->\n\n## Two\n\n<!-- Two. -->')
+  const server = await serve('forward', ['present', talkId, '--avatar', '--streaming-url', streaming.url])
+  const said = () => streaming.received.filter(([path]) => path === '/avatar').map(([, { type, text }]) => text ?? type)
+  run(['next', talkId])
+  await until(() => said().includes('One.'), 'the first slide', 10_000)
+  run(['next', talkId])
+  await until(() => said().includes('Two.'), 'the second slide', 10_000)
+  assert.deepEqual(said(), ['One.', 'stop', 'Two.'])
+  await server.stop()
+})
+
 test('an MCP client reads and edits the presentations', () => {
   const { run } = library('mcp')
   const { talkId } = run(['create', 'Talk', '-'], 'First.')
