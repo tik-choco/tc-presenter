@@ -263,6 +263,26 @@ test('the next line waits until the avatar of TC Streaming has said this one', {
   assert.ok(!asked.includes('GET /state'), 'nothing but Stage Link v1 is asked of TC Streaming')
 })
 
+test('a mark at the start of a line sets the expression of the avatar and is not said', { timeout: 60_000 }, async () => {
+  const streaming = await listen((request, response) => {
+    if (request.method === 'GET' && request.url === '/avatar/state') response.end(JSON.stringify({ connected: true, speaking: false }))
+    else response.writeHead(request.method === 'POST' ? 204 : 200, { 'X-Avatar-Connected': 'true' }).end()
+  })
+  const { run } = library('emotion')
+  const { talkId } = run(['create', 'Talk', '-'], 'Before.\n\n😲 Really?\n\nPlain.')
+  run(['next', talkId])
+  const server = await serve('emotion', ['present', talkId, '--pace', '100', '--subtitles', '--avatar', '--streaming-url', streaming.url])
+  run(['next', talkId])
+  run(['next', talkId])
+  const says = () => streaming.received.filter(([path, { type }]) => path === '/avatar' && type === 'say')
+  await until(() => says().length >= 2, 'the lines', 20_000)
+  const said = says().map(([, { text, emotion }]) => [text, emotion])
+  assert.deepEqual(said, [['Really?', 'surprised'], ['Plain.', undefined]])
+  const subtitles = streaming.received.filter(([path]) => path === '/subtitle').map(([, { text }]) => text)
+  assert.deepEqual(subtitles, ['Really?', 'Plain.'])
+  await server.stop()
+})
+
 test('a step back stops the avatar at once, and what is said after it is not stopped', { timeout: 60_000 }, async () => {
   // The second line of the second slide takes long to read aloud.
   const ai = await listen(async (request, response) => {

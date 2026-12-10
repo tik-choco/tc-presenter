@@ -52,13 +52,13 @@ export function streamingOutlet(streaming: Streaming): Outlet {
   /** The line the avatar speaks, and until when it is waited for. */
   let speaking: { lineId: string; until: number } | null = null
   return {
-    async say({ lineId, text: line, sound }) {
+    async say({ lineId, text: line, sound, emotion }) {
       speaking = null
       const text = line.slice(0, MAX_LINE).replace(/[\uD800-\uDBFF]$/, '')
       if (subtitles) await request(url, 'POST', '/subtitle', { id: lineId, text, source: 'core' })
       const audio = sound && sound.bytes.length <= MAX_AUDIO ? sound.bytes : undefined
       if (!avatar || (sound && !audio)) return false
-      const headers = await request(url, 'POST', '/avatar', { type: 'say', lineId, text, audio: 'host', ...(audio ? { audioBase64: Buffer.from(audio).toString('base64') } : {}) })
+      const headers = await request(url, 'POST', '/avatar', { type: 'say', lineId, text, ...(emotion ? { emotion } : {}), audio: 'host', ...(audio ? { audioBase64: Buffer.from(audio).toString('base64') } : {}) })
       if (headers.get('X-Avatar-Connected') !== 'true') return false
       speaking = { lineId, until: Date.now() + (sound?.ms ?? estimateNarrationMs(text, MIN_CPS)) + SPARE_MS }
       return !!audio

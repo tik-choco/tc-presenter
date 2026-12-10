@@ -47,6 +47,7 @@ import { type BrowserSpeechHandle, createBrowserSpeech, isBrowserTtsSupported, l
 import { getCachedCaptionTranslation, translateCaption } from '../../lib/captionTranslation'
 import { loadLlmConfig } from '../../lib/llmConfig'
 import { synthesizeSpeech } from '../../lib/tts'
+import { withoutEmotionMarks } from './emotion'
 import {
   CAPTION_LANG_LABELS,
   CAPTION_TRANSLATION_LANGS,
@@ -121,7 +122,7 @@ async function loadNarration(
   cps: number,
   browserSpeechReady: Promise<boolean>,
 ): Promise<NarrationSource> {
-  const trimmed = text.trim()
+  const trimmed = withoutEmotionMarks(text).trim()
   if (!trimmed) return { kind: 'fallback', durationMs: estimateNarrationMs(trimmed, cps), reason: 'empty' }
   if (!target) return { kind: 'fallback', durationMs: estimateNarrationMs(trimmed, cps), reason: 'no-tts' }
   if (target.kind === 'browser') {

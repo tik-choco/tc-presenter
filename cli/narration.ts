@@ -5,6 +5,8 @@ import { ALL_FORMATS, BufferSource, Input } from 'mediabunny'
 import { plainText, splitMarkdown } from '../src/features/chat/markdown'
 import type { TalkItem } from '../src/features/chat/model'
 import { spokenText } from '../src/features/chat/slides'
+import { splitEmotion } from '../src/features/present/emotion'
+import type { Emotion } from '../src/features/present/emotion'
 import { MIN_DWELL_MS, estimateNarrationMs } from '../src/features/present/timing'
 import type { NarrationState } from '../src/lib/agentTools/tools'
 import { aiEndpoint, noAnswer } from './ai'
@@ -86,7 +88,8 @@ export async function setupSpeech(values: Values, pace: number, retryMs = SPEECH
   }
 }
 
-export interface Line { itemId: string; index: number; lines: number; text: string; sound: Sound | null; lineId: string }
+/** `emotion` is the expression asked of an avatar, from a mark at the start of the line (src/features/present/emotion.ts). */
+export interface Line { itemId: string; index: number; lines: number; text: string; sound: Sound | null; lineId: string; emotion?: Emotion }
 
 /** The line ID of Stage Link v1 (protocol docs/data-contracts/docs/stage-link-v1.md): `^[A-Za-z0-9_-]{1,64}$`. */
 export const lineIdOf = (itemId: string, index: number) => `${itemId.slice(-36)}-${index}`.replace(/[^A-Za-z0-9_-]/g, '_')
@@ -131,7 +134,7 @@ export function createNarrator({ store, speak, outlets, pace, play }: Options) {
     }
     return sound
   }
-  const linesOf = (item: TalkItem) => splitMarkdown(spokenText(item)).map((line) => plainText(line).trim()).filter(Boolean)
+  const linesOf = (item: TalkItem) => splitMarkdown(spokenText(item)).map((line) => splitEmotion(plainText(line).trim())).filter(({ text }) => text)
 
   /**
    * One item after another. An item that is interrupted stops what it said before the next one
@@ -154,12 +157,12 @@ export function createNarrator({ store, speak, outlets, pace, play }: Options) {
       if (signal.aborted) resolve(null)
       else signal.addEventListener('abort', () => resolve(null), { once: true })
     })
-    for (const [index, text] of lines.entries()) {
+    for (const [index, { text, emotion }] of lines.entries()) {
       if (signal.aborted) break
       const sound = speak && await Promise.race([soundOf(text).catch((error) => { note(`A line is not read aloud: ${error.message}`); return null }), aborted])
       if (signal.aborted) break
-      if (speak && lines[index + 1]) soundOf(lines[index + 1]).catch(() => {})
-      const line: Line = { itemId: item.id, index, lines: lines.length, text, sound: sound ?? null, lineId: lineIdOf(item.id, index) }
+      if (speak && lines[index + 1]) soundOf(lines[index + 1].text).catch(() => {})
+      const line: Line = { itemId: item.id, index, lines: lines.length, text, sound: sound ?? null, lineId: lineIdOf(item.id, index), ...(emotion ? { emotion } : {}) }
       let elsewhere = false
       for (const outlet of outlets) if (await reported(() => outlet.say?.(line))) elsewhere = true
       if (signal.aborted) break
@@ -184,7 +187,7 @@ export function createNarrator({ store, speak, outlets, pace, play }: Options) {
       const [line] = linesOf(item)
       if (!speak || !line) return
       try {
-        await soundOf(line)
+        await soundOf(line.text)
       } catch (error) {
         throw new Error(`The text could not be read aloud: ${(error as Error).message}`)
       }
