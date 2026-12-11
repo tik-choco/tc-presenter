@@ -68,10 +68,11 @@ CLI 的簡報儲存在使用者資料目錄中（Linux 為 `~/.local/share/tc-pr
 
 ```bash
 tc-streaming start
+tc-streaming output start record talk.mp4
+tc-streaming source add overlay subtitle subtitle --position bottom
 tc-presenter present <talk> --auto --speak --subtitles --port 4000 & presenter=$!
 tc-streaming source add web talk http://127.0.0.1:4000/
-tc-streaming source add overlay subtitle subtitle
-tc-streaming output start record talk.mp4
+tc-streaming scene place talk --order back
 wait $presenter
 tc-streaming output stop record
 ```
