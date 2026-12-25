@@ -126,6 +126,10 @@ TC Presenter subscribes to the `note-article` topic on the family's shared same-
 
 An experimental, currently-inert opt-in also exists for subscribing to `tc-news`'s global P2P article feed over mistlib once that wire lands in this app (`src/features/sources/globalArticlesOptIn.ts`) — enabling it today just persists the preference.
 
+## Script practice in TC Lingo
+
+**Practice this presentation script in English** (in the editor and the presenter view) opens TC Lingo in a new tab with the deck's title and speaker notes. The script is stored on the shared bus topic `presentation-script` only when you press the button, and Lingo removes it as it opens. It is not put in the URL or sent to a server, and no AI setup is needed to review it. Both apps must run on the same origin.
+
 ## Evaluation: 19 metrics + refine loop
 
 Every generated deck is scored by `src/lib/evaluator` against 19 weighted metrics (weights sum to 100), split into three classes:

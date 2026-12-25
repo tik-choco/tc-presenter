@@ -268,6 +268,7 @@ const ja = {
   'present.stagePopupBlocked': '発表画面を開けませんでした — このサイトのポップアップを許可してください。',
   'present.stageWaiting': '発表者ウィンドウからの接続を待っています…',
   'present.practiceEnglish': '発表原稿を英語で練習する',
+  'present.practiceFailed': '発表原稿を TC Lingo に渡せませんでした。ブラウザーの保存容量を空けて、もう一度お試しください。',
   'present.untitledDeck': '無題の発表',
   'present.notesTitle': 'スピーカーノート',
   'present.currentPreview': '現在のスライド',

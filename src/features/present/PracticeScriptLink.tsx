@@ -1,20 +1,23 @@
+import { useState } from 'preact/hooks'
 import { t } from '../../i18n'
+import { handOffPracticeScript, practiceScript } from '../../lib/practiceHandoff'
 import type { Deck } from '../../types'
 
 export function PracticeScriptLink({ deck, className }: { deck: Deck; className: string }) {
-  const script = deck.slides.map((slide) => slide.speakerNotes.trim()).filter(Boolean).join('\n\n')
-  const label = t('present.practiceEnglish')
+  const [failed, setFailed] = useState(false)
+  const script = practiceScript(deck)
 
-  if (!script) return <button type="button" class={className} disabled>{label}</button>
+  // A button, not a link: a link opened from its context menu would skip the handoff.
+  function open() {
+    const stored = handOffPracticeScript(deck.title.trim() || t('present.untitledDeck'), script)
+    setFailed(!stored)
+    if (stored) window.open('/tc-lingo/#/practice', '_blank', 'noopener,noreferrer')
+  }
 
-  const params = new URLSearchParams({
-    source: 'presenter',
-    title: deck.title.trim() || t('present.untitledDeck'),
-    script,
-  })
   return (
-    <a class={className} href={`/tc-lingo/#/practice?${params}`} target="_blank" rel="noopener noreferrer">
-      {label}
-    </a>
+    <>
+      <button type="button" class={className} disabled={!script} onClick={open}>{t('present.practiceEnglish')}</button>
+      {failed && <p role="alert">{t('present.practiceFailed')}</p>}
+    </>
   )
 }

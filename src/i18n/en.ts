@@ -270,6 +270,7 @@ const en = {
   'present.stagePopupBlocked': 'Could not open the audience window — please allow pop-ups for this site.',
   'present.stageWaiting': 'Waiting for the presenter window…',
   'present.practiceEnglish': 'Practice this presentation script in English',
+  'present.practiceFailed': 'Could not pass the script to TC Lingo. Free up browser storage and try again.',
   'present.untitledDeck': 'Untitled presentation',
   'present.notesTitle': 'Speaker notes',
   'present.currentPreview': 'Current slide',

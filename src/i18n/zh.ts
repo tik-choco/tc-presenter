@@ -258,6 +258,7 @@ const zh = {
   'present.stagePopupBlocked': '无法打开观众窗口，请允许此网站打开弹出窗口。',
   'present.stageWaiting': '正在等待演讲者窗口…',
   'present.practiceEnglish': '用英语练习演示讲稿',
+  'present.practiceFailed': '无法将讲稿传给 TC Lingo。请释放浏览器存储空间后重试。',
   'present.untitledDeck': '无标题演示',
   'present.notesTitle': '演讲者备注',
   'present.currentPreview': '当前幻灯片',

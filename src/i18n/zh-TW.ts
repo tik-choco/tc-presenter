@@ -258,6 +258,7 @@ const zhTW = {
   'present.stagePopupBlocked': '無法開啟觀眾視窗，請允許此網站開啟彈出式視窗。',
   'present.stageWaiting': '正在等待演講者視窗…',
   'present.practiceEnglish': '用英語練習簡報講稿',
+  'present.practiceFailed': '無法將講稿傳給 TC Lingo。請釋出瀏覽器儲存空間後再試一次。',
   'present.untitledDeck': '未命名簡報',
   'present.notesTitle': '演講者備忘稿',
   'present.currentPreview': '目前投影片',

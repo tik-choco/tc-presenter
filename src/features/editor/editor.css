@@ -140,7 +140,7 @@
     transform var(--dur-fast) var(--ease);
 }
 
-a.edt-btn {
+.edt-field > .edt-btn {
   align-self: flex-start;
   text-decoration: none;
 }

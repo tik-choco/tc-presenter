@@ -9,6 +9,7 @@ import { initDecks } from './lib/kv'
 import { claimWindowNodeId } from './lib/mistNode'
 import { writeAppManifest } from '@tik-choco/mistseed/manifest'
 import { BUS_VERSION } from '@tik-choco/mistseed/bus'
+import { PRESENTATION_SCRIPT_TOPIC } from './lib/practiceHandoff'
 
 // The stage window (`?window=stage`) is a separate, unrelated-family popup
 // (see features/present/stageSync.ts) — lazy so its chunk (and SlideView/
@@ -57,7 +58,7 @@ if (isStageWindow()) {
   writeAppManifest({
     app: 'tc-presenter',
     busVersion: BUS_VERSION,
-    publishes: [],
+    publishes: [PRESENTATION_SCRIPT_TOPIC],
     // Subscribes to the News, Note and Papers `note-article` topic (see
     // features/sources/newsArticleAdapter.ts) and tc-note's `note-doc-index`
     // topic (see lib/noteDocIndex.ts) to ingest articles/notes as
