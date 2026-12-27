@@ -1,90 +1,33 @@
-// The article reader and mistai share one physical MistNode. This module
-// fans out the wrapper's single event handler; mistai owns AI room handles.
-import { MistNode, EVENT_RAW, storage_get, DELIVERY_RELIABLE, type DeliveryMethod } from '@tik-choco/mistlib-web'
-import { safeSetItem } from './safeStorage'
+// The page's one MistNode is mistseed's shared node. This module configures it
+// and adapts it to mistai, which owns the reference counts of its room handles.
+import { EVENT_RAW, storage_get, DELIVERY_RELIABLE, type DeliveryMethod, type MistNode } from '@tik-choco/mistlib-web'
+import { acquireExtraRoom, configureNode, currentNodeId, ensureNode, subscribeRoom, type ExtraRoomNode } from '@tik-choco/mistseed/node'
 import { mistSignalingConfig } from '@tik-choco/mistseed/signaling'
 
 export { DELIVERY_RELIABLE, storage_get }
+export { currentNodeId as localNodeId, ensureNode as getNode }
 
-const NODE_ID_STORAGE_KEY = 'tc-presenter:mist-node-id-v1'
+const app = 'tc-presenter'
+const nodeIdKey = `${app}:node-id`
 
-function randomId(): string {
-  try {
-    return crypto.randomUUID()
-  } catch {
-    return `mn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
-  }
+// Two pages with the same id cut each other off in a room. The browser copies
+// sessionStorage, where mistseed keeps the id, into duplicated tabs and windows
+// opened from this one, so every page starts with a new id.
+try {
+  sessionStorage.removeItem(nodeIdKey)
+} catch {
+  // Without storage, mistseed makes an id for this page only.
 }
+configureNode({ app, nodeIdKey })
 
-let windowNodeId: string | null = null
-
-/** Gives this window its own unpersisted id. Call before the node is created. */
-export function claimWindowNodeId(): void {
-  windowNodeId = randomId()
-}
-
-/** Persistent id for this app's single shared MistNode. */
-export function localNodeId(): string {
-  // An audience window often runs next to the presenter's own window; sharing
-  // the stored id would make the two indistinguishable on the network.
-  if (windowNodeId) return windowNodeId
-  try {
-    const existing = localStorage.getItem(NODE_ID_STORAGE_KEY)
-    if (existing) return existing
-  } catch {
-    // localStorage unavailable — fall through to an unpersisted id below
-  }
-  const id = randomId()
-  safeSetItem(NODE_ID_STORAGE_KEY, id)
-  return id
+/** Meets peers only through these Nostr relays. Throws once the node or its id has been used. */
+export function useRelays(urls: string[]): void {
+  if (!urls.length) return
+  const { signaling } = mistSignalingConfig()
+  configureNode({ app, nodeIdKey, config: { signaling: { ...signaling, mode: 'nostr', nostr: { ...signaling.nostr, relays: urls } } } })
 }
 
 type EventListener = (eventType: number, fromId: string, payload: unknown, roomId: string) => void
-
-let relays: string[] = []
-
-/** Meets peers only through these Nostr relays. Call before the node is created. */
-export function useRelays(urls: string[]): void {
-  relays = urls
-}
-
-function signalingConfig() {
-  const config = mistSignalingConfig()
-  if (!relays.length) return config
-  return { signaling: { ...config.signaling, mode: 'nostr', nostr: { ...config.signaling.nostr, relays } } }
-}
-
-let node: InstanceType<typeof MistNode> | null = null
-let initPromise: Promise<InstanceType<typeof MistNode>> | null = null
-const eventListeners = new Set<EventListener>()
-
-/** Lazily creates (at most once) and returns the app's single MistNode. */
-export async function getNode(): Promise<InstanceType<typeof MistNode>> {
-  if (node) return node
-  if (!initPromise) {
-    initPromise = (async () => {
-      // inviteSalt/inviteCode scope peer discovery to the tik-choco family
-      // namespace — without them this node can't find any other app's peers.
-      const n = new MistNode(localNodeId(), signalingConfig())
-      await n.init()
-      n.onEvent((eventType, fromId, payload, roomId) => {
-        eventListeners.forEach((l) => l(eventType, fromId, payload, roomId ?? ''))
-      })
-      node = n
-      return n
-    })().catch((error) => {
-      initPromise = null // let a later caller retry
-      throw error
-    })
-  }
-  return initPromise
-}
-
-/** Returns an unsubscribe function. */
-export function subscribeEvent(listener: EventListener): () => void {
-  eventListeners.add(listener)
-  return () => eventListeners.delete(listener)
-}
 
 export function decodeRawPayload(payload: unknown): unknown | null {
   try {
@@ -99,16 +42,65 @@ export function isRawEvent(eventType: number): boolean {
   return eventType === EVENT_RAW
 }
 
-// Bridge the existing article transport to mistai's shared scope. Mistai owns
-// AI room reference counts; article subscriptions keep their own membership.
+let roomNode: ExtraRoomNode | null = null
+
+/**
+ * The node as mistseed's room leases see it. They leave a room whose join failed,
+ * and the engine throws for a room it is not in, which would hide why the join failed.
+ */
+function leaseNode(node: MistNode): ExtraRoomNode {
+  return roomNode ??= {
+    joinRoom: (room) => node.joinRoom(room),
+    joinRoomAsync: (room) => node.joinRoomAsync(room),
+    isRoomJoined: (room) => node.isRoomJoined(room),
+    leaveRoom: (room) => {
+      try {
+        node.leaveRoom(room)
+      } catch (error) {
+        console.debug('tc-presenter: the room was not left', error)
+      }
+    },
+  }
+}
+
+/**
+ * Room memberships on the shared node. Unlike mistseed's own adapter for mistai,
+ * `joinRoom` reports when the room is usable or why it is not, so callers can retry.
+ */
 export class SharedMistNode {
-  private realNode: InstanceType<typeof MistNode> | null = null
-  async init(): Promise<void> { this.realNode = await getNode() }
-  onEvent(handler: EventListener): void { subscribeEvent(handler) }
-  joinRoom(roomId: string): Promise<void> { return this.joinRoomAsync(roomId) }
-  async joinRoomAsync(roomId: string): Promise<void> { await this.realNode?.joinRoomAsync(roomId) }
-  leaveRoom(roomId?: string): void { if (roomId) this.realNode?.leaveRoom(roomId) }
-  sendMessage(toId: string | null | undefined, payload: Uint8Array, delivery?: DeliveryMethod, roomId?: string): void {
-    this.realNode?.sendMessage(toId, payload, delivery, roomId)
+  private node: MistNode | null = null
+  private handler: EventListener = () => {}
+  private rooms = new Map<string, { ready: Promise<void>; leave: () => void }>()
+
+  async init(): Promise<void> { this.node = await ensureNode() }
+  onEvent(handler: EventListener): void { this.handler = handler }
+
+  async joinRoom(roomId: string): Promise<void> {
+    if (!this.node) throw new Error('joinRoom() called before init() resolved')
+    let room = this.rooms.get(roomId)
+    if (!room) {
+      const lease = acquireExtraRoom(leaseNode(this.node), roomId)
+      const unsubscribe = subscribeRoom(roomId, (type, from, payload) => this.handler(type, from, payload, roomId))
+      room = { ready: lease.ready ?? Promise.resolve(), leave: () => { unsubscribe(); lease.release() } }
+      this.rooms.set(roomId, room)
+    }
+    try {
+      await room.ready
+    } catch (error) {
+      // The next attempt needs a new lease.
+      if (this.rooms.get(roomId) === room) this.leaveRoom(roomId)
+      throw error
+    }
+  }
+
+  leaveRoom(roomId?: string): void {
+    for (const id of roomId === undefined ? [...this.rooms.keys()] : [roomId]) {
+      this.rooms.get(id)?.leave()
+      this.rooms.delete(id)
+    }
+  }
+
+  sendMessage(toId: string | null | undefined, payload: Parameters<MistNode['sendMessage']>[1], delivery?: DeliveryMethod, roomId?: string): void {
+    this.node?.sendMessage(toId, payload, delivery, roomId)
   }
 }

@@ -9,7 +9,7 @@
 //  - starting/stopping the actual P2P subscription (lib/globalArticlesReader
 //    .ts, vendored from tc-news — its MistNode now comes from lib/mistNode
 //    .ts, the single app-wide node shared with lib/aiNetwork.ts's AI Network
-//    role; see mistNode.ts's header comment for how that sharing works)
+//    role)
 //  - converting each verified article into a SourceMaterial via
 //    newsArticleAdapter.ts and reporting a simple connecting/connected/error
 //    status the Sources tab can render

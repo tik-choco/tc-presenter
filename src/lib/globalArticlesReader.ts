@@ -3,10 +3,7 @@
 // well-known global article room. Depends on the sibling globalArticlesSign/
 // globalArticlesWire modules (no hooks, no view code — mirroring the
 // upstream file's intentionally self-contained design) plus lib/mistNode.ts
-// for the actual MistNode, which — unlike the rest of this trio — is a
-// general, app-wide singleton shared with lib/aiNetwork.ts's AI Network
-// role rather than a globalArticles-only module (see mistNode.ts's header
-// comment for why).
+// for the page's shared node, which lib/aiNetwork.ts also uses.
 //
 // Trimmed from the upstream file: forwardWireToGlobal/forwardArticleToGlobal
 // are omitted — tc-presenter only reads this room, it never publishes an
@@ -21,8 +18,7 @@
 // nothing here throws past subscribeGlobalArticles()'s own boundary, and the
 // returned unsubscribe function never throws either.
 import {
-  getNode,
-  subscribeEvent,
+  SharedMistNode,
   isRawEvent,
   decodeRawPayload,
   storage_get,
@@ -114,6 +110,7 @@ export function subscribeGlobalArticles(
 ): () => void {
   let cancelled = false
   const roomId = GLOBAL_ARTICLES_ROOM_ID
+  const node = new SharedMistNode()
   const answeredAt = new Map<string, number>()
   // Dedupe within this subscription's lifetime only (no persisted list here
   // — the caller owns storage, per this function's contract).
@@ -158,28 +155,21 @@ export function subscribeGlobalArticles(
     answeredAt.set(requesterId, now)
     const log = loadWireLog(roomId)
     if (log.length === 0) return
-    getNode()
-      .then((node) => {
-        log.forEach((wire, index) => {
-          setTimeout(() => {
-            if (cancelled) return
-            try {
-              node.sendMessage(requesterId, wire, DELIVERY_RELIABLE, roomId)
-            } catch (err) {
-              console.error('failed to replay global article wire', err)
-            }
-          }, index * REPLAY_STAGGER_MS)
-        })
-      })
-      .catch((err: unknown) => {
-        console.error('failed to resolve node while replaying global article history', err)
-      })
+    log.forEach((wire, index) => {
+      setTimeout(() => {
+        if (cancelled) return
+        try {
+          node.sendMessage(requesterId, wire, DELIVERY_RELIABLE, roomId)
+        } catch (err) {
+          console.error('failed to replay global article wire', err)
+        }
+      }, index * REPLAY_STAGGER_MS)
+    })
   }
 
-  const unsubscribe = subscribeEvent((eventType, fromId, payload, evtRoomId) => {
+  node.onEvent((eventType, fromId, payload) => {
     if (cancelled) return
     if (!isRawEvent(eventType)) return
-    if (evtRoomId && evtRoomId !== roomId) return // not this room's traffic
     const decoded = decodeRawPayload(payload)
     if (isArticleWirePayload(decoded)) {
       hydrate(decoded)
@@ -193,9 +183,9 @@ export function subscribeGlobalArticles(
   reportStatus({ phase: 'connecting' })
   ;(async () => {
     try {
-      const node = await getNode()
+      await node.init()
       if (cancelled) return
-      await node.joinRoomAsync(roomId)
+      await node.joinRoom(roomId)
       if (cancelled) return
       reportStatus({ phase: 'connected' })
       historyRequestTimer = setTimeout(() => {
@@ -220,9 +210,6 @@ export function subscribeGlobalArticles(
   return () => {
     cancelled = true
     if (historyRequestTimer) clearTimeout(historyRequestTimer)
-    unsubscribe()
-    getNode()
-      .then((node) => node.leaveRoom(roomId))
-      .catch(() => {})
+    node.leaveRoom(roomId)
   }
 }

@@ -6,7 +6,6 @@ import { App } from './app.tsx'
 import { parseLinkHash } from './features/chat/model'
 import { isStageWindow } from './features/present/stageSync'
 import { initDecks } from './lib/kv'
-import { claimWindowNodeId } from './lib/mistNode'
 import { writeAppManifest } from '@tik-choco/mistseed/manifest'
 import { BUS_VERSION } from '@tik-choco/mistseed/bus'
 import { PRESENTATION_SCRIPT_TOPIC } from './lib/practiceHandoff'
@@ -35,7 +34,6 @@ if (isStageWindow()) {
     document.getElementById('app')!,
   )
 } else if (audienceSource) {
-  claimWindowNodeId()
   render(
     <Suspense fallback={null}>
       <AudienceView source={audienceSource} />
