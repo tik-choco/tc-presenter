@@ -166,8 +166,12 @@ const mistl = process.env.MISTL_BIN
 const execute = promisify(execFile)
 
 test('both formats are synced between the CLI and the app through MISTL', { skip: !mistl && 'set MISTL_BIN', timeout: 300_000 }, async (t) => {
-  const node = (...args) => execute(mistl, ['--instance', 'tc-presenter-e2e', '--state-dir', at('mistl'), ...args], { timeout: 60_000 })
+  // A home of its own too: mistl registers its autostart there, whatever --state-dir says.
+  const home = at('mistl-home')
+  const mistlEnv = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, 'config'), XDG_DATA_HOME: path.join(home, 'data'), XDG_CACHE_HOME: path.join(home, 'cache'), XDG_STATE_HOME: path.join(home, 'state') }
+  const node = (...args) => execute(mistl, ['--instance', 'tc-presenter-e2e', '--state-dir', at('mistl'), '--no-tray', ...args], { env: mistlEnv, timeout: 60_000 })
   fs.mkdirSync(at('mistl'))
+  fs.mkdirSync(home)
   cleanup.push(() => node('daemon', 'stop').catch(() => {}))
   // Only the relay of this test, so that nothing leaves this machine. mistl 0.4.0-beta.1 and
   // earlier can only use the public relays, and are not tested here.
