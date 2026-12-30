@@ -123,8 +123,8 @@
   transform: translateX(-50%);
   padding: 8px 18px;
   border-radius: var(--radius-pill);
-  background: rgba(224, 86, 143, 0.18);
-  border: 1px solid rgba(224, 86, 143, 0.4);
+  background: #2b1721;
+  border: 1px solid #e0568f;
   color: #fbd7e6;
   font-size: 13px;
   font-weight: 600;

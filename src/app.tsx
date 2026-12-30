@@ -98,6 +98,8 @@ export function App() {
       const detail = (event as CustomEvent<{ tab?: string; autoStart?: boolean; selectSourceIds?: unknown }>).detail
       if (detail && isTabId(detail.tab)) {
         setTab(detail.tab)
+        // The sample covers the tabs.
+        setPlayingSample(false)
         if (detail.autoStart) setPresentAutoStartToken((n) => n + 1)
         // Sources' "Continue to Editor" hands over the just-saved source:
         // pre-select it and open the new-deck form so it's ready to generate.
